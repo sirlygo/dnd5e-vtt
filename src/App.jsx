@@ -331,12 +331,13 @@ const CAMPAIGNS = [
 ];
 
 // ─── SESSION PLAY COMPONENT ──────────────────────────────────
-function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneData, setPage, onCreateCharacter}) {
+function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneData, combatState, setPage, onCreateCharacter}) {
   const {addMsg, pn, sess} = useContext(AppCtx);
   const [dmNarration, setDmNarration] = useState("");
+  const [actionText, setActionText] = useState("");
+  const [actionSkill, setActionSkill] = useState("auto");
   const [customSceneTitle, setCustomSceneTitle] = useState("");
   const [customSceneNarr, setCustomSceneNarr] = useState("");
-  const [customChoices, setCustomChoices] = useState("");
   const [showCustom, setShowCustom] = useState(false);
   const [showEncounter, setShowEncounter] = useState(false);
   const journalRef = useRef(null);
@@ -418,29 +419,33 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
         journal: [...journal, entry],
         choiceMade: false,
         waitingForDM: false,
-        playerActions: []
+        playerActions: [],
+        progress: 0
       });
       addMsg("system", `📜 New Scene: ${s.t}`);
       setShowEncounter(false);
     } else {
+      if (sceneData.completed) return;
       const entry = {type:"scene", title: "🏆 Campaign Complete!", text: "Congratulations, adventurers! Your deeds will be remembered in song and story for generations to come.", ts: Date.now()};
-      updateScene({journal: [...journal, entry], choiceMade: true, waitingForDM: false});
-      addMsg("system", "🏆 Campaign Complete! Well played, adventurers!");
+      updateScene({journal: [...journal, entry], choiceMade: true, waitingForDM: false, completed: true});
+      syncAction({type:'CAMPAIGN_COMPLETE', payload:camp.n});
+      addMsg("system", "🏆 Campaign Complete! The party gains one level.");
     }
-  }, [sceneIdx, scenes, journal, updateScene, addMsg]);
+  }, [sceneIdx, scenes, journal, sceneData.completed, camp.n, updateScene, addMsg, syncAction]);
 
   const handleChoice = useCallback((choice) => {
-    if (choiceMade) return;
-    const action = {player: playerName, choice, ts: Date.now()};
-    const entry = {type:"action", text: `${playerName} chose: "${choice}"`, ts: Date.now()};
+    if (choiceMade || !choice.trim()) return;
+    const action = {player: playerName, choice: choice.trim(), skill: actionSkill, ts: Date.now()};
+    const entry = {type:"action", text: `${playerName}: ${action.choice}`, ts: Date.now()};
     updateScene({
       journal: [...journal, entry],
       playerActions: [...playerActions, action],
       choiceMade: true,
       waitingForDM: true
     });
-    addMsg("system", `🎭 ${playerName}: "${choice}"`);
-  }, [journal, playerActions, playerName, choiceMade, updateScene, addMsg]);
+    addMsg("system", `🎭 ${playerName}: ${action.choice}`);
+    setActionText("");
+  }, [journal, playerActions, playerName, actionSkill, choiceMade, updateScene, addMsg]);
 
   const triggerEncounter = useCallback(() => {
     if (!scene?.encounter) return;
@@ -468,9 +473,8 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
     addMsg("system", `📜 New Scene: ${customSceneTitle || "New Scene"}`);
     setCustomSceneTitle("");
     setCustomSceneNarr("");
-    setCustomChoices("");
     setShowCustom(false);
-  }, [customSceneTitle, customSceneNarr, customChoices, journal, updateScene, addMsg]);
+  }, [customSceneTitle, customSceneNarr, journal, updateScene, addMsg]);
 
   // Auto-load first scene once (host only to prevent duplicates)
   useEffect(() => {
@@ -490,12 +494,6 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
     .sess-action{background:rgba(90,138,197,.06);border-left:3px solid var(--arc);font-size:.9rem}
     .sess-enc{background:rgba(139,26,26,.08);border-left:3px solid var(--redb);font-size:.9rem;font-weight:600;color:var(--redb)}
     .sess-dm{background:rgba(201,168,76,.06);border-left:3px solid var(--goldd);font-size:.9rem}
-    .choice-grid{display:flex;flex-direction:column;gap:6px;margin-top:10px}
-    .choice-btn{font-family:'Crimson Text',serif;font-size:.9rem;padding:10px 14px;background:rgba(0,0,0,.2);
-      border:1px solid rgba(201,168,76,.2);border-radius:var(--rad);color:var(--ink);cursor:pointer;
-      text-align:left;transition:all .2s}
-    .choice-btn:hover{border-color:var(--gold);background:rgba(201,168,76,.08);padding-left:18px}
-    .choice-btn .choice-num{font-family:'Cinzel',serif;font-weight:700;color:var(--gold);margin-right:8px}
     .dm-tools-bar{display:flex;gap:6px;flex-wrap:wrap;padding:10px;background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.15);border-radius:var(--rad)}
     .scene-nav{display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(0,0,0,.2);border-radius:var(--rad)}
     .scene-dot{width:10px;height:10px;border-radius:50%;border:1px solid var(--goldd);cursor:pointer;transition:all .2s}
@@ -563,16 +561,22 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
         <div className="td2 mt mb">Your hero will join the party before the first choice or encounter.</div>
         <button className="btn bp" onClick={onCreateCharacter}>🛡️ Create Character</button>
       </div>}
-      {scene?.choices && !choiceMade && (isDM || chars.length > 0) && (
-        <div className="mm">
-          <label>What do you do?</label>
-          <div className="choice-grid">
-            {scene.choices.map((choice, i) => (
-              <button key={i} className="choice-btn" onClick={() => handleChoice(choice)}>
-                <span className="choice-num">{i + 1}.</span>{choice}
-              </button>
-            ))}
+      {!sceneData.completed && !choiceMade && !waitingForDM && (isDM || chars.length > 0) && (
+        <div className="mm fc" style={{gap:8}}>
+          <label htmlFor="party-action">What do you do?</label>
+          <textarea id="party-action" value={actionText} onChange={e=>setActionText(e.target.value)}
+            placeholder="Describe your action in your own words, such as searching the room, questioning a stranger, or sneaking past a guard."
+            style={{minHeight:75,resize:"vertical"}}/>
+          <div className="fr gs" style={{flexWrap:"wrap"}}>
+            <select value={actionSkill} onChange={e=>setActionSkill(e.target.value)} aria-label="Skill for this action" style={{maxWidth:220}}>
+              <option value="auto">AI DM chooses the check</option>
+              {SKILLS.map(skill=><option key={skill.name} value={skill.name}>{skill.name}</option>)}
+            </select>
+            <button className="btn bp" onClick={()=>handleChoice(actionText)} disabled={!actionText.trim()}>🎲 Take Action</button>
+            {aiDM && camp.n !== 'Custom Campaign' && sceneData.progress > 0 && !combatState?.live &&
+              <button className="btn" onClick={()=>advanceScene()}>{sceneIdx < scenes.length - 1 ? "Explore Next Scene →" : "🏆 Finish Campaign"}</button>}
           </div>
+          <div className="tx td2">You can try multiple actions here. The AI DM rolls a skill check for each action.</div>
         </div>
       )}
 
@@ -597,7 +601,7 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
                   <button className="btn bp" onClick={() => advanceScene()}>🏆 Complete Campaign</button>
                 )}
                 <button className="btn" onClick={() => updateScene({choiceMade:false,waitingForDM:false,playerActions:[]})}>
-                  🔄 Let Party Re-choose
+                  🔄 Ask for Another Action
                 </button>
               </div>
             </div>
@@ -605,7 +609,7 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
             <div className="pnl tc" style={{background:"rgba(90,138,197,.04)",borderColor:"rgba(90,138,197,.2)",padding:20}}>
               <div className="ta" style={{fontSize:"1.1rem"}}>{aiDM ? "🤖" : "⏳"}</div>
               <div className="ts ta mt">{aiDM ? "The AI Dungeon Master is narrating..." : "Your choice has been recorded."}</div>
-              <div className="tx td2">{aiDM ? "The story will advance automatically..." : "Waiting for the Dungeon Master to advance the story..."}</div>
+              <div className="tx td2">{aiDM ? "Your action is being resolved..." : "Waiting for the Dungeon Master to resolve the action..."}</div>
             </div>
           )}
         </div>
@@ -662,12 +666,6 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
                     placeholder="Describe the scene. What do the players see, hear, smell?"
                     style={{minHeight:100, resize:"vertical"}}/>
                 </div>
-                <div>
-                  <label>Player Choices (one per line)</label>
-                  <textarea value={customChoices} onChange={e => setCustomChoices(e.target.value)}
-                    placeholder={"Explore the cave\nTalk to the stranger\nSet up camp\nInvestigate the noise"}
-                    style={{minHeight:70, resize:"vertical"}}/>
-                </div>
                 <button className="btn bp" onClick={addCustomScene} disabled={!customSceneNarr.trim()}>📜 Post Scene</button>
               </div>
             </div>
@@ -719,6 +717,14 @@ const r4d6 = () => { const r=rdN(4,6).sort((a,b)=>b-a); return {rolls:r,kept:r.s
 const aMod = s => Math.floor((s-10)/2);
 const ms = m => m>=0?`+${m}`:`${m}`;
 const pb = l => Math.ceil(l/4)+1;
+const awardCampaignLevel = (ch, campaignName) => {
+  if (ch.level >= 20 || ch.completedCampaigns?.includes(campaignName)) return ch;
+  const level = (ch.level || 1) + 1;
+  const hpGain = Math.max(1, Math.floor((CLASSES[ch.cls]?.hd || 8) / 2) + 1 + aMod(ch.stats?.CON || 10));
+  return {...ch, level, mhp: ch.mhp + hpGain, hp: ch.mhp + hpGain, pb: pb(level),
+    feats: [...new Set([...(ch.feats || []), ...(CLASSES[ch.cls]?.ft?.[level] || [])])],
+    completedCampaigns: [...(ch.completedCampaigns || []), campaignName]};
+};
 const uid = () => Math.random().toString(36).substr(2,9);
 
 const AppCtx = createContext();
@@ -1109,13 +1115,6 @@ function CharSheet({ch,onUp}) {
       <h2 style={{marginBottom:0}}>{ch.name||"Unnamed"}</h2>
       <div className="td2 ts">{ch.race} {ch.cls} • Level {ch.level} • {ch.align}</div>
     </div><div className="fr gs">
-      <button className="btn bs" onClick={()=>{
-        const newLv=ch.level+1;if(newLv>20)return;
-        const hitDie=CLASSES[ch.cls]?.hd||8;const hpGain=rd(hitDie)+aMod(ch.stats.CON);
-        const newMaxHp=ch.mhp+Math.max(1,hpGain);
-        onUp({...ch,level:newLv,mhp:newMaxHp,hp:newMaxHp,pb:pb(newLv)});
-        SFX.play("levelup"); addMsg("system",`🎉 ${ch.name} levels up to ${newLv}! +${Math.max(1,hpGain)} HP (now ${newMaxHp}). Proficiency: +${pb(newLv)}`);
-      }}>⬆️ Level Up</button>
       <button className="btn bs" onClick={rollInit}>🎲 Initiative</button>
     </div></div>
 
@@ -1321,10 +1320,8 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
   }, [turn, combatants, round, addMsg, updateCombat]);
 
   const endCombat = useCallback(() => {
-    // Give XP
     const deadMons = combatants.filter(c => c.isMon && (c.curHp ?? c.hp) <= 0);
-    const totalXP = deadMons.reduce((s, m) => s + (m.xp || 0), 0);
-    if (totalXP > 0) addMsg("system", `🏆 Victory! ${totalXP} XP earned from ${deadMons.length} defeated enemies.`);
+    if (deadMons.length > 0) addMsg("system", `🏆 Victory! ${deadMons.length} enemies defeated.`);
     updateCombat({combatants: [], turn: 0, round: 1, live: false});
     addMsg("system", "🏁 Combat ended.");
   }, [combatants, addMsg, updateCombat]);
@@ -2418,20 +2415,19 @@ function useMultiplayer(sess) {
 // ═══════════════════════════════════════════════════════════
 // AI DUNGEON MASTER — auto-DMs when no human DM present
 // ═══════════════════════════════════════════════════════════
-const AI_NARR = {
-  investigate:["You examine the area carefully...","Your keen eyes scan every detail...","A closer look reveals hidden details..."],
-  follow:["You press onward along the path...","The trail leads deeper into the unknown...","You cautiously advance..."],
-  attack:["With weapons drawn, you charge!","Steel rings as combat erupts!","You strike without hesitation!"],
-  enter:["You step through into darkness...","The door yields, revealing what lies beyond...","You cautiously cross the threshold..."],
-  talk:["You approach and attempt to parley...","Your words hang in the air...","You speak with carefully chosen words..."],
-  search:["You search the surroundings methodically...","Your hands find hidden crevices...","A thorough search turns up something..."],
-  sneak:["Moving silently through shadows...","Your footsteps are barely a whisper...","Unseen, you advance..."],
-  explore:["The area opens before you...","Curiosity guides your steps...","Each step reveals something new..."],
-  refuse:["You stand firm in your decision...","Your resolve is clear...","You decline and weigh alternatives..."],
-  help:["You rush to offer aid...","Compassion drives you forward...","You lend a helping hand..."],
-  default:["You act decisively...","The choice is made. The story continues...","Your decision shapes what comes next..."]
+const inferActionSkill = (text) => {
+  const action = text.toLowerCase();
+  if (/sneak|hide|quiet|unseen|shadow/.test(action)) return 'Stealth';
+  if (/persuade|convince|ask|talk|speak|negotiate|bargain/.test(action)) return 'Persuasion';
+  if (/lie|deceive|disguise|bluff/.test(action)) return 'Deception';
+  if (/threaten|intimidate/.test(action)) return 'Intimidation';
+  if (/climb|jump|swim|force|break|lift|pry|shove|smash|push|pull/.test(action)) return 'Athletics';
+  if (/pick|pocket|steal|sleight/.test(action)) return 'Sleight of Hand';
+  if (/track|navigate|forage|hunt|trail/.test(action)) return 'Survival';
+  if (/spell|magic|rune|enchant/.test(action)) return 'Arcana';
+  if (/listen|watch|spot|notice|look/.test(action)) return 'Perception';
+  return 'Investigation';
 };
-const AI_TRANS = ["A new challenge presents itself...","The consequences ripple outward...","The adventure continues...","Events unfold rapidly...","The path forward becomes clearer..."];
 
 function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,setPage,apiKey}) {
   const aiRef = useRef(null);
@@ -2456,13 +2452,14 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
     } catch (e) { console.warn("Claude API error:", e); return null; }
   }, [apiKey]);
 
-  // ── Auto-advance scenes after player choice ──
+  // ── Resolve free-form actions and let players decide when to leave a scene ──
   const aiProcessing = useRef(false);
   useEffect(() => {
     if (!aiDM||!camp||!sceneData.waitingForDM||aiProcessing.current) return;
     aiProcessing.current = true;
     const scenes=camp.scenes||[];const scene=scenes[sceneData.sceneIdx];
-    const lastChoice = sceneData.playerActions?.[sceneData.playerActions.length-1]?.choice||"";
+    const action = sceneData.playerActions?.[sceneData.playerActions.length-1];
+    const lastChoice = action?.choice || "";
     const cl = lastChoice.toLowerCase();
     const currentJournal = sceneData.journal;
     const currentSceneIdx = sceneData.sceneIdx;
@@ -2470,29 +2467,31 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
 
     aiRef.current = setTimeout(async ()=>{
       try {
-      // Try Claude API first, fall back to canned narration
+      const shouldFight=chars.some(c=>c.hp>0)&&scene?.encounter&&(cl.includes("attack")||cl.includes("fight")||cl.includes("confront")||cl.includes("storm")||cl.includes("enter")||cl.includes(scene.encounter.trigger)||scene.encounter.trigger==="always");
+      const hero = chars.find(c => c.name?.toLowerCase() === action?.player?.toLowerCase()) || chars.find(c => c.hp > 0);
+      const skillName = action?.skill && action.skill !== 'auto' ? action.skill : inferActionSkill(lastChoice);
+      const skill = SKILLS.find(s => s.name === skillName) || SKILLS.find(s => s.name === 'Investigation');
+      const bonus = aMod(hero?.stats?.[skill.ab] || 10) + (hero?.skills?.includes(skill.name) ? pb(hero.level || 1) : 0);
+      const die = shouldFight ? null : rd(20);
+      const dc = 12 + Math.min(3, currentSceneIdx);
+      const success = die === 20 || (die !== 1 && die + bonus >= dc);
+      if (die !== null) addMsg('roll', `🎲 ${hero?.name || action?.player} ${skill.name}: ${die} ${ms(bonus)} = ${die + bonus} vs DC ${dc} — ${success ? 'SUCCESS' : 'FAILURE'}`);
+
+      // The language model describes the result; dice still decide success or failure.
       const partyDesc = chars.map(c=>`${c.name} the ${c.race} ${c.cls}`).join(", ");
-      const prompt = `Campaign: ${camp.n}. Scene: "${scene?.t}". Current situation: ${scene?.narr?.substring(0,200)}. The party (${partyDesc}) chose: "${lastChoice}". ${scene?.encounter ? "There may be enemies nearby ("+scene.encounter.monsters.join(", ")+")." : ""} Narrate what happens next as the DM in 2-4 vivid sentences.`;
+      const prompt = `Campaign: ${camp.n}. Scene: "${scene?.t}". Current situation: ${scene?.narr?.substring(0,200)}. The party (${partyDesc}) attempts: "${lastChoice}". ${shouldFight ? 'A combat encounter begins.' : `${hero?.name || 'The hero'} rolled ${die + bonus} on ${skill.name} against DC ${dc}: ${success ? 'success' : 'failure'}. Honor that outcome.`} Describe the immediate result in 2-4 sentences. Keep the party in this scene; do not move them to a new location or end the campaign.`;
       
       let narr = null;
       addMsg("system","🤖 DM is thinking...");
       narr = await callClaude(prompt);
       
-      if (!narr) {
-        // Fallback to canned
-        let pool=AI_NARR.default;
-        for(const[k,v]of Object.entries(AI_NARR)){if(k!=="default"&&cl.includes(k)){pool=v;break;}}
-        if(cl.includes("careful")||cl.includes("stealth"))pool=AI_NARR.sneak;
-        if(cl.includes("fight")||cl.includes("confront")||cl.includes("storm"))pool=AI_NARR.attack;
-        if(cl.includes("speak")||cl.includes("negotiate"))pool=AI_NARR.talk;
-        narr=pool[Math.floor(Math.random()*pool.length)]+" "+AI_TRANS[Math.floor(Math.random()*AI_TRANS.length)];
-      }
+      if (!narr) narr = shouldFight ? `Your move draws the attention of the nearby foes. Weapons come out and the fight begins.`
+        : success ? `Your ${skill.name} check succeeds. You make progress here and can keep exploring or move on when ready.`
+        : `Your ${skill.name} check fails. The obstacle remains; try a different approach or gather more information.`;
       
       const entry={type:"narration",title:"🤖 AI Dungeon Master",text:narr,ts:Date.now()};
       const j2=[...currentJournal,entry];
       addMsg("system",`🤖 DM: ${narr}`);
-
-      const shouldFight=chars.some(c=>c.hp>0)&&scene?.encounter&&(cl.includes("attack")||cl.includes("fight")||cl.includes("confront")||cl.includes("storm")||cl.includes("enter")||cl.includes(scene.encounter.trigger)||scene.encounter.trigger==="always");
 
       if(shouldFight&&scene?.encounter){
         // Combat path
@@ -2518,23 +2517,13 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
           syncAction({type:'COMBAT_UPDATE',payload:{combatants:cmbs,turn:0,round:1,live:true}});
           cmbs.forEach(c=>addMsg("roll",`${c.name||c.n}: Initiative ${c.init}`));
           addMsg("system","🤖 DM: The party takes the opening turn.");
+          syncAction({type:'SCENE_UPDATE',payload:{...sceneData,sceneIdx:currentSceneIdx,journal:[...j2,ee],choiceMade:false,waitingForDM:false,playerActions:[],progress:Math.max(1,sceneData.progress||0)}});
           setPage("combat");
           aiProcessing.current = false;
         },1500);
-        syncAction({type:'SCENE_UPDATE',payload:{sceneIdx:currentSceneIdx,journal:[...j2,ee],choiceMade:true,waitingForDM:false,playerActions:[]}});
       } else {
-        // Advance to next scene
-        const ni=currentSceneIdx+1;
-        setTimeout(()=>{
-          if(ni<scenes.length){const s=scenes[ni];
-            syncAction({type:'SCENE_UPDATE',payload:{sceneIdx:ni,journal:[...j2,{type:"scene",title:s.t,text:s.narr,ts:Date.now()}],choiceMade:false,waitingForDM:false,playerActions:[]}});
-            addMsg("system",`🤖 DM: 📜 ${s.t}`);
-          } else {
-            syncAction({type:'SCENE_UPDATE',payload:{sceneIdx:currentSceneIdx,journal:[...j2,{type:"scene",title:"🏆 Campaign Complete!",text:"The AI Dungeon Master declares your quest a triumph!",ts:Date.now()}],choiceMade:true,waitingForDM:false,playerActions:[]}});
-            addMsg("system","🤖 DM: 🏆 Campaign Complete!");
-          }
-          aiProcessing.current = false;
-        },2500);
+        syncAction({type:'SCENE_UPDATE',payload:{...sceneData,journal:j2,choiceMade:false,waitingForDM:false,playerActions:[],progress:(sceneData.progress||0)+(success?1:0)}});
+        aiProcessing.current = false;
       }
       } catch(e) { console.error("AI DM error:", e); aiProcessing.current = false; }
     },1500);
@@ -2604,9 +2593,8 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
     const{combatants}=combatState;
     const tm=combatants.filter(c=>c.isMon).length;const ma=combatants.filter(c=>c.isMon&&(c.curHp??c.hp)>0).length;
     if(tm>0&&ma===0){
-      const xp=combatants.filter(c=>c.isMon).reduce((s,m)=>s+(m.xp||0),0);
       setTimeout(()=>{
-        addMsg("system",`🤖 DM: 🏆 Victory! ${xp} XP earned!`);
+        addMsg("system","🤖 DM: 🏆 Victory! The path ahead is open.");
         syncAction({type:'COMBAT_UPDATE',payload:{combatants:[],turn:0,round:1,live:false}});
         setTimeout(()=>setPage("campaign"),2000);
       },2000);
@@ -2682,6 +2670,9 @@ export default function App() {
           setChars(p => p.map(c => c.id === cleanChar.id ? {...c,...cleanChar} : c));
           break;
         }
+        case 'CAMPAIGN_COMPLETE':
+          setChars(p => p.map(c => awardCampaignLevel(c, action.payload)));
+          break;
         case 'CHAT':
           setMsgs(p => [...p, action.payload]);
           break;
@@ -2739,6 +2730,9 @@ export default function App() {
           setChars(p => p.map(c => c.id === cleanChar.id ? {...c,...cleanChar} : c));
           break;
         }
+        case 'CAMPAIGN_COMPLETE':
+          setChars(p => p.map(c => awardCampaignLevel(c, action.payload)));
+          break;
         case 'CHAT':
           setMsgs(p => [...p, action.payload]);
           break;
@@ -2865,11 +2859,13 @@ export default function App() {
             setSavedGame(null);setSaveReady(true);
             syncAction({type:'SET_CAMPAIGN', payload: c});
             syncAction({type:'SCENE_UPDATE', payload: {sceneIdx:0,journal:[],choiceMade:false,waitingForDM:false,playerActions:[]}});
+            syncAction({type:'SET_MONSTERS', payload: []});
+            syncAction({type:'COMBAT_UPDATE', payload: {combatants:[],turn:0,round:1,live:false}});
             addMsg("system",`📜 Campaign: ${c.n}`);
             if (!isDM && chars.length === 0) {setCreateForCampaign(true);setCreating(true);setPage("characters");}
           }}/>}
           {page==="campaign"&&!camp&&!sess.host&&<div className="pnl tc" style={{padding:40}}>Waiting for the host to choose a campaign...</div>}
-          {page==="campaign"&&camp&&<SessionPlay camp={camp} isDM={isDM} aiDM={aiDM} chars={chars} mons={mons} sceneData={sceneData} setPage={setPage} onCreateCharacter={()=>{setCreateForCampaign(true);setCreating(true);setPage("characters");}} setMons={(newMons)=>{
+          {page==="campaign"&&camp&&<SessionPlay camp={camp} isDM={isDM} aiDM={aiDM} chars={chars} mons={mons} sceneData={sceneData} combatState={combatState} setPage={setPage} onCreateCharacter={()=>{setCreateForCampaign(true);setCreating(true);setPage("characters");}} setMons={(newMons)=>{
             const val = typeof newMons === 'function' ? newMons(mons) : newMons;
             syncAction({type:'SET_MONSTERS',payload:val});
           }} syncAction={syncAction}/>}

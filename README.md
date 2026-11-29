@@ -76,6 +76,12 @@ npm run dev
 
 Then open `http://localhost:5173` in your browser.
 
+## Playing a campaign
+
+Describe what your character does in the action box. The AI DM chooses a skill check, or you can select one, then rolls a d20 with your character's ability and proficiency bonuses. A failed check leaves you in the scene to try another approach. A successful check or won encounter lets you move on when ready. With a human DM, your action is sent to the DM for adjudication.
+
+Characters gain one level when their party completes a campaign, once per character for each campaign. The character sheet has no manual level-up control. The default one-scene Custom Campaign is an open sandbox and does not grant an AI DM completion reward.
+
 ## 🎙️ One-time recorded narration
 
 The game can play recorded ElevenLabs narration for its scripted campaign scenes. Audio is generated once into `public/narration/` and served as static MP3 files. Players can turn on automatic narration or press **Listen** on a scene. No ElevenLabs key is included in the website, and playback uses no credits. AI-generated and custom DM text stays on screen because it cannot be recorded in advance.
