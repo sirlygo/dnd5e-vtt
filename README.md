@@ -82,6 +82,8 @@ Describe what your character does in the action box. The AI DM chooses a skill c
 
 Characters gain one level when their party completes a campaign, once per character for each campaign. The character sheet has no manual level-up control. The default one-scene Custom Campaign is an open sandbox and does not grant an AI DM completion reward.
 
+Without a Claude API key, the offline DM resolves actions with dice and short responses grounded in the current scene. For adaptive narration that remembers recent actions and discoveries, enter your own Claude API key in the in-game Settings panel.
+
 ## 🎙️ One-time recorded narration
 
 The game can play recorded ElevenLabs narration for its scripted campaign scenes. Audio is generated once into `public/narration/` and served as static MP3 files. Players can turn on automatic narration or press **Listen** on a scene. No ElevenLabs key is included in the website, and playback uses no credits. AI-generated and custom DM text stays on screen because it cannot be recorded in advance.

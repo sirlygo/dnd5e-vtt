@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo, createContext, useContext } from "react";
 import narrationManifest from './narration-manifest.json';
+import { buildStoryPrompt, offlineNarration } from './storyEngine.js';
 
 /* ═══════════════════════════════════════════════════════════════════════
    D&D 5e VIRTUAL TABLETOP — COMPREHENSIVE SRD PLATFORM
@@ -331,7 +332,7 @@ const CAMPAIGNS = [
 ];
 
 // ─── SESSION PLAY COMPONENT ──────────────────────────────────
-function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneData, combatState, setPage, onCreateCharacter}) {
+function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneData, combatState, setPage, onCreateCharacter, apiKey}) {
   const {addMsg, pn, sess} = useContext(AppCtx);
   const [dmNarration, setDmNarration] = useState("");
   const [actionText, setActionText] = useState("");
@@ -573,7 +574,7 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
             style={{minHeight:75,resize:"vertical"}}/>
           <div className="fr gs" style={{flexWrap:"wrap"}}>
             <select value={actionSkill} onChange={e=>setActionSkill(e.target.value)} aria-label="Skill for this action" style={{maxWidth:220}}>
-              <option value="auto">AI DM chooses the check</option>
+              <option value="auto">DM chooses the check</option>
               <option value="none">No roll (roleplay)</option>
               {SKILLS.map(skill=><option key={skill.name} value={skill.name}>{skill.name}</option>)}
             </select>
@@ -582,6 +583,7 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
               <button className="btn" onClick={()=>advanceScene()}>{sceneIdx < scenes.length - 1 ? "Explore Next Scene →" : "🏆 Finish Campaign"}</button>}
           </div>
           <div className="tx td2">Try multiple actions here. Use No roll for dialogue or simple actions; use a check when failure matters.</div>
+          {aiDM && !apiKey && <div className="tx td2">Offline DM uses dice and short responses to your exact action. Add a Claude API key in Settings for adaptive story narration.</div>}
         </div>
       )}
       {sceneData.discoveries?.length > 0 && <div className="pnl mm" style={{background:"rgba(90,138,197,.05)"}}>
@@ -617,7 +619,7 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
           ) : (
             <div className="pnl tc" style={{background:"rgba(90,138,197,.04)",borderColor:"rgba(90,138,197,.2)",padding:20}}>
               <div className="ta" style={{fontSize:"1.1rem"}}>{aiDM ? "🤖" : "⏳"}</div>
-              <div className="ts ta mt">{aiDM ? "The AI Dungeon Master is narrating..." : "Your choice has been recorded."}</div>
+              <div className="ts ta mt">{aiDM ? apiKey ? "The AI Dungeon Master is narrating..." : "The offline DM is resolving your action..." : "Your choice has been recorded."}</div>
               <div className="tx td2">{aiDM ? "Your action is being resolved..." : "Waiting for the Dungeon Master to resolve the action..."}</div>
             </div>
           )}
@@ -2502,18 +2504,19 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
 
       // The language model describes the result; dice still decide success or failure.
       const partyDesc = chars.map(c=>`${c.name} the ${c.race} ${c.cls}`).join(", ");
-      const prompt = `Campaign: ${camp.n}. Scene: "${scene?.t}". Current situation: ${scene?.narr?.substring(0,200)}. The party (${partyDesc}) attempts: "${lastChoice}". ${shouldFight ? 'A combat encounter begins.' : die === null ? 'This is roleplay with no roll and no scene progress.' : `${hero?.name || 'The hero'} rolled ${die + bonus} on ${skill.name} against DC ${dc}: ${success ? 'success' : 'failure'}. Honor that outcome.`} ${clue ? `Reveal this clue: ${clue}` : ''} Describe the immediate result in 2-4 sentences. Keep the party in this scene; do not move them to a new location or end the campaign.`;
+      const prompt = buildStoryPrompt({campaign:camp.n,scene,hero:hero?.name,party:partyDesc,action:lastChoice,
+        skill:skill.name,total:die === null ? null : die + bonus,dc,success,shouldFight,noRoll:die === null,clue,
+        journal:currentJournal,discoveries:known});
       
       let narr = null;
-      addMsg("system","🤖 DM is thinking...");
+      if (apiKey) addMsg("system","🤖 DM is thinking...");
       narr = await callClaude(prompt);
+      const usedClaude = Boolean(narr);
+      if (apiKey && !usedClaude) addMsg("system","Claude narration was unavailable; the offline DM resolved this action.");
       
-      if (!narr) narr = shouldFight ? `Your move draws the attention of the nearby foes. Weapons come out and the fight begins.`
-        : die === null ? `Your action changes the moment, but the scene remains open. Describe another move or try a check when something is at stake.`
-        : success ? `Your ${skill.name} check succeeds. ${clue || 'You make progress here and can keep exploring or move on when ready.'}`
-        : `Your ${skill.name} check fails. The obstacle remains; try a different approach or gather more information.`;
+      if (!narr) narr = offlineNarration({action:lastChoice,scene,skill:skill.name,success,shouldFight,noRoll:die === null,clue});
       
-      const entry={type:"narration",title:"🤖 AI Dungeon Master",text:narr,ts:Date.now()};
+      const entry={type:"narration",title:usedClaude?"🤖 AI Dungeon Master":"🎲 Offline Dungeon Master",text:narr,ts:Date.now()};
       const j2=[...currentJournal,entry,...(clue ? [{type:'dm',text:`🔎 Discovery: ${clue}`,ts:Date.now()}] : [])];
       addMsg("system",`🤖 DM: ${narr}`);
 
@@ -2827,7 +2830,7 @@ export default function App() {
   return <AppCtx.Provider value={ctx}><style>{CSS}</style><div className="abg">
     <div className="nav"><div className="fr gs">
       <span style={{fontFamily:"Cinzel Decorative",fontWeight:700,color:"var(--gold)",fontSize:".95rem"}}>⚔️ D&D 5e</span>
-      <span className="bdg bdg-g">{sess.rc}</span><span className="td2 tx">{sess.name} • {isDM?"DM":"Player"}{aiDM?" 🤖AI DM":""}</span>
+      <span className="bdg bdg-g">{sess.rc}</span><span className="td2 tx">{sess.name} • {isDM?"DM":"Player"}{aiDM?(apiKey?" 🤖AI DM":" 🎲Offline DM"):""}</span>
       {/* Connection status */}
       <span className="bdg" style={{
         background: mp.connected ? 'rgba(58,138,74,.15)' : 'rgba(139,26,26,.15)',
@@ -2892,7 +2895,7 @@ export default function App() {
             if (!isDM && chars.length === 0) {setCreateForCampaign(true);setCreating(true);setPage("characters");}
           }}/>}
           {page==="campaign"&&!camp&&!sess.host&&<div className="pnl tc" style={{padding:40}}>Waiting for the host to choose a campaign...</div>}
-          {page==="campaign"&&camp&&<SessionPlay camp={camp} isDM={isDM} aiDM={aiDM} chars={chars} mons={mons} sceneData={sceneData} combatState={combatState} setPage={setPage} onCreateCharacter={()=>{setCreateForCampaign(true);setCreating(true);setPage("characters");}} setMons={(newMons)=>{
+          {page==="campaign"&&camp&&<SessionPlay camp={camp} isDM={isDM} aiDM={aiDM} chars={chars} mons={mons} sceneData={sceneData} combatState={combatState} setPage={setPage} apiKey={apiKey} onCreateCharacter={()=>{setCreateForCampaign(true);setCreating(true);setPage("characters");}} setMons={(newMons)=>{
             const val = typeof newMons === 'function' ? newMons(mons) : newMons;
             syncAction({type:'SET_MONSTERS',payload:val});
           }} syncAction={syncAction}/>}
