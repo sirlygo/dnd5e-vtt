@@ -420,7 +420,9 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
         choiceMade: false,
         waitingForDM: false,
         playerActions: [],
-        progress: 0
+        progress: 0,
+        discoveries: [],
+        encounterPending: false
       });
       addMsg("system", `📜 New Scene: ${s.t}`);
       setShowEncounter(false);
@@ -468,7 +470,9 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
       journal: [...journal, entry],
       playerActions: [],
       choiceMade: false,
-      waitingForDM: false
+      waitingForDM: false,
+      progress: 0,
+      discoveries: []
     });
     addMsg("system", `📜 New Scene: ${customSceneTitle || "New Scene"}`);
     setCustomSceneTitle("");
@@ -561,7 +565,7 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
         <div className="td2 mt mb">Your hero will join the party before the first choice or encounter.</div>
         <button className="btn bp" onClick={onCreateCharacter}>🛡️ Create Character</button>
       </div>}
-      {!sceneData.completed && !choiceMade && !waitingForDM && (isDM || chars.length > 0) && (
+      {!sceneData.completed && !choiceMade && !waitingForDM && !combatState?.live && (isDM || chars.length > 0) && (
         <div className="mm fc" style={{gap:8}}>
           <label htmlFor="party-action">What do you do?</label>
           <textarea id="party-action" value={actionText} onChange={e=>setActionText(e.target.value)}
@@ -570,15 +574,20 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
           <div className="fr gs" style={{flexWrap:"wrap"}}>
             <select value={actionSkill} onChange={e=>setActionSkill(e.target.value)} aria-label="Skill for this action" style={{maxWidth:220}}>
               <option value="auto">AI DM chooses the check</option>
+              <option value="none">No roll (roleplay)</option>
               {SKILLS.map(skill=><option key={skill.name} value={skill.name}>{skill.name}</option>)}
             </select>
             <button className="btn bp" onClick={()=>handleChoice(actionText)} disabled={!actionText.trim()}>🎲 Take Action</button>
             {aiDM && camp.n !== 'Custom Campaign' && sceneData.progress > 0 && !combatState?.live &&
               <button className="btn" onClick={()=>advanceScene()}>{sceneIdx < scenes.length - 1 ? "Explore Next Scene →" : "🏆 Finish Campaign"}</button>}
           </div>
-          <div className="tx td2">You can try multiple actions here. The AI DM rolls a skill check for each action.</div>
+          <div className="tx td2">Try multiple actions here. Use No roll for dialogue or simple actions; use a check when failure matters.</div>
         </div>
       )}
+      {sceneData.discoveries?.length > 0 && <div className="pnl mm" style={{background:"rgba(90,138,197,.05)"}}>
+        <label>Discoveries</label>
+        {sceneData.discoveries.map((clue,i)=><div className="tx mt" key={i}>🔎 {clue}</div>)}
+      </div>}
 
       {/* After choice — waiting state */}
       {choiceMade && waitingForDM && (
@@ -1309,7 +1318,7 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
   }, [chars, mons, addMsg, updateCombat]);
 
   const nextTurn = useCallback(() => {
-    if (!combatants.length) return;
+    if (!combatants.length || (!isDM && combatants[turn]?.isMon)) return;
     setAttackMode(null); setTargetIdx(null);
     const n = (turn + 1) % combatants.length;
     const newRound = n === 0 ? round + 1 : round;
@@ -1317,7 +1326,7 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
     const updated = combatants.map((c, idx) => idx === n ? {...c, actA: false, actB: false, actR: false, moved: 0} : c);
     updateCombat({combatants: updated, turn: n, round: newRound});
     addMsg("system", `➡️ ${updated[n]?.name || updated[n]?.n}'s turn`);
-  }, [turn, combatants, round, addMsg, updateCombat]);
+  }, [turn, combatants, round, isDM, addMsg, updateCombat]);
 
   const endCombat = useCallback(() => {
     const deadMons = combatants.filter(c => c.isMon && (c.curHp ?? c.hp) <= 0);
@@ -1335,6 +1344,9 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
   const executeAttack = useCallback((attackerIdx, atkData, defenderIdx) => {
     const atk = combatants[attackerIdx];
     const def = combatants[defenderIdx];
+    if (!atk || !def || attackerIdx !== turn || atk.actA ||
+        (atk.isMon ? (atk.curHp ?? atk.hp) : atk.hp) <= 0 ||
+        (def.isMon ? (def.curHp ?? def.hp) : def.hp) <= 0 || atk.isMon === def.isMon) return;
     const aName = atk.name || atk.n;
     const dName = def.name || def.n;
     const defAC = def.ac || 10;
@@ -1394,7 +1406,7 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
 
     setAttackMode(null);
     setTargetIdx(null);
-  }, [combatants, updateCombat, addMsg, syncAction]);
+  }, [combatants, turn, updateCombat, addMsg, syncAction]);
 
   const rollSave = useCallback((idx, ability) => {
     const c = combatants[idx];
@@ -1472,7 +1484,7 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
     <div className="ph"><h3>⚔️ Combat {live ? `(${totalPCs}v${totalMons})` : ""}</h3><div className="fr gs">
       {!live ? (
         <div className="fr gs">
-          <button className="btn bp bs" onClick={rollAll} disabled={!mons.length}>
+          <button className="btn bp bs" onClick={rollAll} disabled={!mons.length || !chars.length}>
             🎲 Roll Initiative ({chars.length} PCs vs {mons.length} monsters)
           </button>
           {!chars.length && <span className="tx tr">⚠️ No characters! Create one in the Character tab first.</span>}
@@ -1480,7 +1492,7 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
       ) : (<>
         <span className="bdg bdg-r">Round {round}</span>
         <span className="bdg bdg-g">{pcsAlive} PCs / {monsAlive} Monsters</span>
-        <button className="btn bs" onClick={nextTurn}>Next Turn →</button>
+        <button className="btn bs" onClick={nextTurn} disabled={!isDM && combatants[turn]?.isMon}>Next Turn →</button>
         <button className="btn bs bd" onClick={endCombat}>End</button>
         {isDM && <button className="btn bs" onClick={() => {
           // Add any chars/mons not already in combat
@@ -1539,7 +1551,8 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
         const pct = mx > 0 ? Math.max(0, (hp / mx) * 100) : 0;
         const isDead = hp <= 0;
         const cName = c.name || c.n;
-        const isTarget = attackMode && i !== attackMode.attackerIdx && !isDead;
+        const attacker = attackMode && combatants[attackMode.attackerIdx];
+        const isTarget = attackMode && attacker && i !== attackMode.attackerIdx && c.isMon !== attacker.isMon && !isDead;
 
         return <div key={c.id || i}
           className={`ii ${act ? "act" : ""}`}
@@ -1572,8 +1585,8 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
 
             {(act || (c.isMon && isDM)) && !isDead && !attackMode && <div className="mm" style={{padding:"6px 0"}}>
               <div className="fr gs" style={{marginBottom:6}}>
-                <span className={`bdg ${c.actA?"bdg-g":"bdg-r"}`} style={{cursor:"pointer"}}
-                  onClick={()=>updateCombatant(i,{actA:!c.actA})}>{c.actA?"✓":"○"} Action</span>
+                <span className={`bdg ${c.actA?"bdg-g":"bdg-r"}`} style={{cursor:isDM?"pointer":"default"}}
+                  onClick={isDM?()=>updateCombatant(i,{actA:!c.actA}):undefined}>{c.actA?"✓":"○"} Action</span>
                 <span className={`bdg ${c.actB?"bdg-g":"bdg-r"}`} style={{cursor:"pointer"}}
                   onClick={()=>updateCombatant(i,{actB:!c.actB})}>{c.actB?"✓":"○"} Bonus</span>
                 <span className={`bdg ${c.actR?"bdg-g":"bdg-r"}`} style={{cursor:"pointer"}}
@@ -1586,7 +1599,7 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
                 <label style={{fontSize:".6rem"}}>Attacks (click then pick target):</label>
                 <div className="fr gs mt">{c.atk.map((atk, ai) => (
                   <button key={ai} className="btn bs" style={{borderColor:"var(--redb)",color:"var(--redb)"}}
-                    onClick={() => setAttackMode({attackerIdx: i, atk})}
+                    onClick={() => setAttackMode({attackerIdx: i, atk})} disabled={!act || c.actA}
                     title={`+${atk.b} to hit, ${atk.dm}${atk.r ? ` (${atk.r})` : ''}`}>
                     🗡️ {atk.n} <span className="tg">(+{atk.b}, {atk.dm})</span>
                   </button>
@@ -1601,8 +1614,8 @@ function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
                 <button className="btn bs" onClick={()=>rollSave(i,"INT")}>INT</button>
                 <button className="btn bs" onClick={()=>rollSave(i,"WIS")}>WIS</button>
                 <button className="btn bs" onClick={()=>rollSave(i,"CHA")}>CHA</button>
-                <button className="btn bs" onClick={()=>{updateCombatant(i,{actA:true});addMsg("system",`${cName} takes the Dodge action — attacks against have disadvantage.`);}}>🛡️ Dodge</button>
-                <button className="btn bs" onClick={()=>{addMsg("system",`${cName} dashes — movement doubled this turn.`);updateCombatant(i,{actA:true});}}>🏃 Dash</button>
+                <button className="btn bs" disabled={!act || c.actA} onClick={()=>{updateCombatant(i,{actA:true});addMsg("system",`${cName} takes the Dodge action — attacks against have disadvantage.`);}}>🛡️ Dodge</button>
+                <button className="btn bs" disabled={!act || c.actA} onClick={()=>{addMsg("system",`${cName} dashes — movement doubled this turn.`);updateCombatant(i,{actA:true});}}>🏃 Dash</button>
               </div>
             </div>}
           </div>
@@ -2467,30 +2480,41 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
 
     aiRef.current = setTimeout(async ()=>{
       try {
-      const shouldFight=chars.some(c=>c.hp>0)&&scene?.encounter&&(cl.includes("attack")||cl.includes("fight")||cl.includes("confront")||cl.includes("storm")||cl.includes("enter")||cl.includes(scene.encounter.trigger)||scene.encounter.trigger==="always");
+      const trigger = scene?.encounter?.trigger?.toLowerCase();
+      const hostileMove = /\b(?:attack|fight|confront|assault|charge|ambush|strike|battle)\b/.test(cl);
+      const entersDanger = /\b(?:follow|enter|approach|move into|go into|head into|push into|rush into|sneak into|explore|search|storm)\b/.test(cl)
+        && trigger && cl.includes(trigger);
+      const shouldFight = chars.some(c=>c.hp>0) && scene?.encounter
+        && (hostileMove || entersDanger || trigger === 'always');
       const hero = chars.find(c => c.name?.toLowerCase() === action?.player?.toLowerCase()) || chars.find(c => c.hp > 0);
       const skillName = action?.skill && action.skill !== 'auto' ? action.skill : inferActionSkill(lastChoice);
       const skill = SKILLS.find(s => s.name === skillName) || SKILLS.find(s => s.name === 'Investigation');
       const bonus = aMod(hero?.stats?.[skill.ab] || 10) + (hero?.skills?.includes(skill.name) ? pb(hero.level || 1) : 0);
-      const die = shouldFight ? null : rd(20);
+      const die = shouldFight || action?.skill === 'none' ? null : rd(20);
       const dc = 12 + Math.min(3, currentSceneIdx);
-      const success = die === 20 || (die !== 1 && die + bonus >= dc);
+      const success = die !== null && (die === 20 || (die !== 1 && die + bonus >= dc));
       if (die !== null) addMsg('roll', `🎲 ${hero?.name || action?.player} ${skill.name}: ${die} ${ms(bonus)} = ${die + bonus} vs DC ${dc} — ${success ? 'SUCCESS' : 'FAILURE'}`);
+      const note = scene?.notes?.match(/^[^.!?]+[.!?]?/)?.[0]?.trim();
+      const feature = scene?.map?.f?.find(f => f.l && cl.includes(f.l.toLowerCase()));
+      const known = sceneData.discoveries || [];
+      const clue = success && note && !/^(Level \d|New content|DM writes)/i.test(note) && !known.includes(note) ? note
+        : success && feature && !known.includes(`Found: ${feature.l}`) ? `Found: ${feature.l}` : null;
 
       // The language model describes the result; dice still decide success or failure.
       const partyDesc = chars.map(c=>`${c.name} the ${c.race} ${c.cls}`).join(", ");
-      const prompt = `Campaign: ${camp.n}. Scene: "${scene?.t}". Current situation: ${scene?.narr?.substring(0,200)}. The party (${partyDesc}) attempts: "${lastChoice}". ${shouldFight ? 'A combat encounter begins.' : `${hero?.name || 'The hero'} rolled ${die + bonus} on ${skill.name} against DC ${dc}: ${success ? 'success' : 'failure'}. Honor that outcome.`} Describe the immediate result in 2-4 sentences. Keep the party in this scene; do not move them to a new location or end the campaign.`;
+      const prompt = `Campaign: ${camp.n}. Scene: "${scene?.t}". Current situation: ${scene?.narr?.substring(0,200)}. The party (${partyDesc}) attempts: "${lastChoice}". ${shouldFight ? 'A combat encounter begins.' : die === null ? 'This is roleplay with no roll and no scene progress.' : `${hero?.name || 'The hero'} rolled ${die + bonus} on ${skill.name} against DC ${dc}: ${success ? 'success' : 'failure'}. Honor that outcome.`} ${clue ? `Reveal this clue: ${clue}` : ''} Describe the immediate result in 2-4 sentences. Keep the party in this scene; do not move them to a new location or end the campaign.`;
       
       let narr = null;
       addMsg("system","🤖 DM is thinking...");
       narr = await callClaude(prompt);
       
       if (!narr) narr = shouldFight ? `Your move draws the attention of the nearby foes. Weapons come out and the fight begins.`
-        : success ? `Your ${skill.name} check succeeds. You make progress here and can keep exploring or move on when ready.`
+        : die === null ? `Your action changes the moment, but the scene remains open. Describe another move or try a check when something is at stake.`
+        : success ? `Your ${skill.name} check succeeds. ${clue || 'You make progress here and can keep exploring or move on when ready.'}`
         : `Your ${skill.name} check fails. The obstacle remains; try a different approach or gather more information.`;
       
       const entry={type:"narration",title:"🤖 AI Dungeon Master",text:narr,ts:Date.now()};
-      const j2=[...currentJournal,entry];
+      const j2=[...currentJournal,entry,...(clue ? [{type:'dm',text:`🔎 Discovery: ${clue}`,ts:Date.now()}] : [])];
       addMsg("system",`🤖 DM: ${narr}`);
 
       if(shouldFight&&scene?.encounter){
@@ -2517,12 +2541,12 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
           syncAction({type:'COMBAT_UPDATE',payload:{combatants:cmbs,turn:0,round:1,live:true}});
           cmbs.forEach(c=>addMsg("roll",`${c.name||c.n}: Initiative ${c.init}`));
           addMsg("system","🤖 DM: The party takes the opening turn.");
-          syncAction({type:'SCENE_UPDATE',payload:{...sceneData,sceneIdx:currentSceneIdx,journal:[...j2,ee],choiceMade:false,waitingForDM:false,playerActions:[],progress:Math.max(1,sceneData.progress||0)}});
+          syncAction({type:'SCENE_UPDATE',payload:{...sceneData,sceneIdx:currentSceneIdx,journal:[...j2,ee],choiceMade:false,waitingForDM:false,playerActions:[],encounterPending:true}});
           setPage("combat");
           aiProcessing.current = false;
         },1500);
       } else {
-        syncAction({type:'SCENE_UPDATE',payload:{...sceneData,journal:j2,choiceMade:false,waitingForDM:false,playerActions:[],progress:(sceneData.progress||0)+(success?1:0)}});
+        syncAction({type:'SCENE_UPDATE',payload:{...sceneData,journal:j2,choiceMade:false,waitingForDM:false,playerActions:[],progress:(sceneData.progress||0)+(success?1:0),discoveries:clue?[...known,clue]:known}});
         aiProcessing.current = false;
       }
       } catch(e) { console.error("AI DM error:", e); aiProcessing.current = false; }
@@ -2593,13 +2617,16 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
     const{combatants}=combatState;
     const tm=combatants.filter(c=>c.isMon).length;const ma=combatants.filter(c=>c.isMon&&(c.curHp??c.hp)>0).length;
     if(tm>0&&ma===0){
-      setTimeout(()=>{
+      const victoryTimer=setTimeout(()=>{
         addMsg("system","🤖 DM: 🏆 Victory! The path ahead is open.");
         syncAction({type:'COMBAT_UPDATE',payload:{combatants:[],turn:0,round:1,live:false}});
+        if (sceneData.encounterPending) syncAction({type:'SCENE_UPDATE',payload:{...sceneData,progress:(sceneData.progress||0)+1,encounterPending:false,
+          journal:[...sceneData.journal,{type:'narration',title:'Victory',text:'The foes are defeated. The party can continue exploring or press onward.',ts:Date.now()}]}});
         setTimeout(()=>setPage("campaign"),2000);
       },2000);
+      return()=>clearTimeout(victoryTimer);
     }
-  },[aiDM,combatState]);
+  },[aiDM,combatState,sceneData]);
 }
 
 // ═══════════════════════════════════════════════════════════
