@@ -17,7 +17,7 @@ const passages = campaigns.flatMap(camp => (camp.scenes || []).map((scene, index
   text: scene.narr,
 })));
 
-const voiceId = process.env.ELEVENLABS_VOICE_ID?.trim();
+const voiceId = process.env.ELEVENLABS_VOICE_ID?.trim() || 'ouL9IsyrSnUkCmfnD02u';
 const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
 const modelId = process.env.ELEVENLABS_MODEL_ID?.trim() || 'eleven_v4';
 const mode = process.argv[2] || '--list';
@@ -48,7 +48,7 @@ for (const passage of passages) {
 const totalChars = pending.reduce((sum, passage) => sum + passage.text.length, 0);
 console.log(`${passages.length} scenes; ${pending.length} clips to generate; ${totalChars} text characters.`);
 if (mode === '--list' || pending.length === 0) process.exit(0);
-if (!voiceId || !apiKey) throw new Error('Set ELEVENLABS_VOICE_ID and ELEVENLABS_API_KEY in your environment before generating.');
+if (!apiKey) throw new Error('Set ELEVENLABS_API_KEY in your environment before generating.');
 
 await mkdir(audioDir, { recursive: true });
 for (const [index, passage] of pending.entries()) {

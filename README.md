@@ -80,8 +80,8 @@ Then open `http://localhost:5173` in your browser.
 
 The game can play recorded ElevenLabs narration for its scripted campaign scenes. Audio is generated once into `public/narration/` and served as static MP3 files. Players can turn on automatic narration or press **Listen** on a scene. No ElevenLabs key is included in the website, and playback uses no credits. AI-generated and custom DM text stays on screen because it cannot be recorded in advance.
 
-1. Choose a voice in ElevenLabs that differs from the Two Lanterns narrator.
-2. Set `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` in your local shell environment. Never commit or paste the API key into chat.
+1. The default voice is Grimblewood Thornwhisker (`ouL9IsyrSnUkCmfnD02u`), selected for this game. It costs 2 credits per character on the current ElevenLabs account.
+2. Set `ELEVENLABS_API_KEY` in your local shell environment. Never commit or paste the API key into chat. Set `ELEVENLABS_VOICE_ID` only to use another voice.
 3. Run `npm run narrate -- --list` to see how many clips and text characters remain.
 4. Run `npm run narrate -- --generate` to record the missing clips, then `npm run build`.
 

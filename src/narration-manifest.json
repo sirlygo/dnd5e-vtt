@@ -1,4 +1,365 @@
 {
   "version": 1,
-  "clips": {}
+  "clips": {
+    "Lost Mine of Phandelver|0": {
+      "file": "b80483ac4ceaafff.mp3",
+      "text": "You have been traveling south along the High Road from Neverwinter for about half a day when you come upon a pair of dead horses sprawled across the path. Black-feathered arrows pepper their sides. The saddlebags have been looted, and nearby lies an empty leather map case. A trail of broken twigs and disturbed leaves leads into the thick woods to the north.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Lost Mine of Phandelver|1": {
+      "file": "02d2c5ae0c51ebc0.mp3",
+      "text": "The trail leads through dense, dark forest. After about 15 minutes of walking, you spot a small cave entrance partially hidden by a thicket. A shallow stream flows from the cave mouth. Goblin tracks are everywhere in the mud.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Lost Mine of Phandelver|2": {
+      "file": "456f311cc0cc0697.mp3",
+      "text": "Inside the cave, the stream runs along a low-ceilinged passage. You hear goblin voices echoing from deeper within. In a side chamber, you find Sildar Hallwinter — Gundren's bodyguard — bound and beaten but alive. He gasps: 'They took Gundren to Cragmaw Castle... a place called Wave Echo Cave... the Black Spider wants it...'",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Lost Mine of Phandelver|3": {
+      "file": "5c75e0d1bdb789b7.mp3",
+      "text": "Phandalin is a frontier town of simple stone buildings and wooden storefronts. The townsfolk eye you warily — they've been terrorized by a gang of ruffians called the Redbrands, led by a mysterious figure called Glasstaff. Sister Garaele at the shrine, Linene at the Lionshield Coster, and Toblen at the Stonehill Inn all have problems that need solving.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Lost Mine of Phandelver|4": {
+      "file": "a6208c4707e699d7.mp3",
+      "text": "Beneath the ruins of Tresendar Manor lies a hidden dungeon. The Redbrands use it as their base. A secret entrance leads into cellars where you hear rough laughter and the clink of dice. The air smells of stale ale and unwashed brigands.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Lost Mine of Phandelver|5": {
+      "file": "100fb002f46d57be.mp3",
+      "text": "After days of travel through the wilderness, you reach Cragmaw Castle — a crumbling ruin occupied by a tribe of goblins and their bugbear king, King Grol. Gundren Rockseeker is held somewhere inside. The castle has multiple entry points: a collapsed wall to the south, a main gate, and arrow slits in the towers.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Lost Mine of Phandelver|6": {
+      "file": "8acd3b963bc0c49a.mp3",
+      "text": "The entrance to Wave Echo Cave is a narrow tunnel that opens into vast natural caverns. The rhythmic boom of waves crashing against subterranean rocks echoes through the darkness. Ancient dwarven and gnomish mining equipment lies scattered about. Somewhere in these depths, the Black Spider seeks the legendary Forge of Spells.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Lost Mine of Phandelver|7": {
+      "file": "51324bc5971355e4.mp3",
+      "text": "In the heart of the cave, you find the Temple of Dumathoin — and the Black Spider himself, a drow named Nezznar. He stands before the legendary Forge of Spells, a magical brazier of green flame. 'You are too late,' he hisses. 'The power of the Phandelver Pact will be mine!' His giant spider companions skitter forward from the shadows.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Curse of Strahd|0": {
+      "file": "f10afb2136e4d052.mp3",
+      "text": "The mists part to reveal a village of dark, leaning buildings. Two small children stand in the street — Rose and Thorn Durst. 'Please,' Rose says, 'there's a monster in our basement. Our parents are trapped!' The Durst Manor looms behind them, its windows like hollow eyes.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Curse of Strahd|1": {
+      "file": "4b875fd61d4556f4.mp3",
+      "text": "The village is a place of despair. A constant fog hangs over everything. You hear weeping from a townhouse — Mad Mary mourns her daughter Ireena's plight. At the Blood of the Vine tavern, Ismark the Lesser tells you his sister Ireena Kolyana has been bitten twice by the vampire Strahd. He begs you to escort her to safety in Vallaki.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Curse of Strahd|2": {
+      "file": "a158e28f6713fa01.mp3",
+      "text": "A black carriage arrives unbidden. Inside is a letter sealed with a wax bat: 'I, Strahd von Zarovich, invite you to dine at my castle. Come. I insist.' The horses snort impatiently. In the distance, lightning illuminates the towering spires of Castle Ravenloft.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Curse of Strahd|3": {
+      "file": "a6be2c20d2805c56.mp3",
+      "text": "Vallaki is larger than Barovia, but no less oppressed. Baron Vallakovich rules with forced merriment — mandatory weekly festivals 'for the happiness of the people.' The innkeeper Urwin Martikov whispers of a resistance, the wereravens of the Keepers of the Feather. Dark secrets lurk behind every door.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Curse of Strahd|4": {
+      "file": "d577d9e79c8e6bed.mp3",
+      "text": "High in the mountains, the ancient Amber Temple holds dark vestiges — imprisoned evil entities that offer dark gifts in exchange for corruption. The temple is guarded by deadly traps and undead. Within its amber sarcophagi lie the secrets of Strahd's power... and perhaps the key to his destruction.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Curse of Strahd|5": {
+      "file": "f7b8c43ab1e20a12.mp3",
+      "text": "Armed with artifacts and knowledge, you return to Castle Ravenloft for the final battle. The castle is a maze of gothic horror — crypts, torture chambers, and Strahd's own throne room. Somewhere in these halls, the vampire lord waits, supremely confident in his domain.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Storm King's Thunder|0": {
+      "file": "d74b32aa64d5ef5b.mp3",
+      "text": "You arrive at the settlement of Nightstone to find it under attack! Giant boulders have smashed through rooftops, and the town's namesake — a mysterious black obelisk — has been stolen. Goblins and worgs now loot the abandoned buildings. Villagers cower in nearby caves.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Storm King's Thunder|1": {
+      "file": "534f5246e684dcca.mp3",
+      "text": "You learn that the ancient hierarchy of giants — the ordning — has been shattered by the god Annam. Now all giant-kind competes for supremacy, terrorizing the small folk. Hill giants raid farms. Frost giants plunder ships. Fire giants forge weapons of war. Stone giants emerge from their caves in confusion. Only by finding the Storm King's missing daughter can order be restored.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Storm King's Thunder|2": {
+      "file": "696c5963cca0315b.mp3",
+      "text": "The ancient oracle temple of Annam lies in the frozen Spine of the World mountains. Inside, a massive crystal ball called the Eye of the All-Father can reveal the location of Hekaton — the missing Storm King. But the temple is not unguarded, and the journey through the frozen wastes is perilous.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Storm King's Thunder|3": {
+      "file": "d441eef6f5e74e4b.mp3",
+      "text": "Beneath the Trackless Sea lies Maelstrom, the undersea citadel of the storm giants. Princess Serissa rules in her father's absence, but her advisors plot treachery. You must navigate storm giant politics, prove your worth, and discover who kidnapped King Hekaton before civil war tears the ordning apart forever.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Tomb of Annihilation|0": {
+      "file": "2a4c8443c30d474e.mp3",
+      "text": "The port city of Nyanzaru is a vibrant, chaotic trading hub on the northern coast of Chult. Dinosaurs serve as beasts of burden, merchant princes compete for power, and explorers gather before plunging into the deadly jungle. Your mission: find the Soulmonger — an artifact causing a death curse that is killing everyone who has ever been raised from the dead.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Tomb of Annihilation|1": {
+      "file": "6244eeb0b3094882.mp3",
+      "text": "The jungle of Chult is one of the most dangerous places in all Faerûn. Undead rise from the ground. Dinosaurs crash through the canopy. Yuan-ti lurk in hidden temples. And the jungle itself seems to fight you — disease, insects, quicksand, and heat threaten your every step. Somewhere deep within lies Omu, the Forbidden City.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Tomb of Annihilation|2": {
+      "file": "e7fa39157ebdeb4d.mp3",
+      "text": "After weeks of jungle travel, you finally reach the sunken city of Omu, overgrown with vegetation and crawling with yuan-ti. Nine shrines dedicated to the Trickster Gods of Omu lie scattered across the ruins. Each holds a puzzle cube needed to enter the true tomb. The yuan-ti are also searching for the cubes.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Tomb of Annihilation|3": {
+      "file": "be67dd66e071df13.mp3",
+      "text": "Beneath Omu lies the Tomb of the Nine Gods — a deathtrap dungeon created by the archlich Acererak. Five levels of fiendish traps, puzzles, and monsters guard the Soulmonger at its heart. The tomb is designed to kill — every step could be your last.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Waterdeep: Dragon Heist|0": {
+      "file": "b870b67c8743a746.mp3",
+      "text": "You're enjoying drinks at the Yawning Portal tavern when a fight breaks out. A battered man named Volothamp Geddarm stumbles in and begs for help — his friend Floon Blagmaar has been kidnapped by the Zhentarim. 'I'll pay you ten dragons each!' he cries, as a troll climbs out of the famous well in the tavern's center.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Waterdeep: Dragon Heist|1": {
+      "file": "c2e99f06a64aacad.mp3",
+      "text": "As reward for rescuing Floon, Volo gives you the deed to Trollskull Manor — a rundown tavern in the North Ward. It needs repairs, but it's yours. As you settle in, you notice your new neighborhood is full of interesting characters: a detective, a tiger-owning noble, and a mysterious bookshop owner. Then a fireball explodes in the street outside.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Waterdeep: Dragon Heist|2": {
+      "file": "388cb436eb4b4cf9.mp3",
+      "text": "The investigation leads you through Waterdeep's criminal underworld. The Stone of Golorr — an artifact that knows the location of Lord Neverember's hidden vault of 500,000 gold dragons — is being hunted by multiple factions: the Zhentarim, the Xanathar Guild, the Cassalanters, and Jarlaxle Baenre's Bregan D'aerthe. You must find it first.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Waterdeep: Dragon Heist|3": {
+      "file": "9320ce04c0bce749.mp3",
+      "text": "With the Stone of Golorr in hand, you've learned the vault's location deep beneath Waterdeep. But you're not the only ones who know. The main villain's forces are converging on the entrance. You must navigate ancient dwarven tunnels, bypass magical wards, and reach the gold before your enemies do.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Descent into Avernus|0": {
+      "file": "0d3bf12d6237b571.mp3",
+      "text": "The city of Baldur's Gate is in crisis. Refugees flood in from Elturel, which has vanished without a trace. The Flaming Fist mercenaries maintain brutal order while a cult called the Dead Three spreads murder through the streets. You've been recruited to investigate — and what you find points to something far worse than mortal villainy.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Descent into Avernus|1": {
+      "file": "b87a8f91e9f2f867.mp3",
+      "text": "You discover the terrible truth: Elturel didn't just vanish — it was dragged into Avernus, the first layer of the Nine Hells, by an infernal contract. Its people are trapped, tormented by devils. The only way to save them is to go to Hell yourself. A portal awaits.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Descent into Avernus|2": {
+      "file": "359befc551afd6bc.mp3",
+      "text": "Avernus is a blasted hellscape of rust-red earth, rivers of blood, and eternal war between devils and demons. Infernal war machines roar across the plains. You can see Elturel in the distance, suspended by chains of infernal iron above the River Styx. To free it, you must find the contract that binds it — and that means dealing with archdevils.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Descent into Avernus|3": {
+      "file": "104321cda749bb60.mp3",
+      "text": "You've found the Sword of Zariel — a holy weapon containing the spark of the fallen angel's former goodness. Now you face the ultimate choice: confront Zariel, archdevil ruler of Avernus, in her flying fortress. You can try to redeem her with the sword, restoring her angelic nature — or destroy her. Either way, Elturel's fate hangs in the balance.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Rime of the Frostmaiden|0": {
+      "file": "f6eb00982625bedf.mp3",
+      "text": "Icewind Dale is dying. Auril the Frostmaiden has cursed the land with perpetual night — the sun hasn't risen in over two years. The ten towns around the frozen lakes struggle to survive, making desperate sacrifices to appease the goddess. Warmth is scarce. Hope is scarcer. But you've come here for reasons of your own.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Rime of the Frostmaiden|1": {
+      "file": "c5706a8fdcfda652.mp3",
+      "text": "A sinister force stirs beneath the ice. Chardalyn — a magical crystal corrupted by demonic influence — has been found throughout Icewind Dale. Someone is collecting it, forging it into something terrible. Meanwhile, a duergar named Xardorok Sunblight plots in his fortress beneath the mountains, building a weapon that could destroy Ten-Towns entirely.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Rime of the Frostmaiden|2": {
+      "file": "108fd9fe60aa10d5.mp3",
+      "text": "Xardorok has unleashed his creation — a massive chardalyn dragon that soars over Ten-Towns, breathing its destructive force upon the settlements one by one. You must find a way to stop it before all ten towns are destroyed. Every hour counts as the dragon moves from town to town.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Rime of the Frostmaiden|3": {
+      "file": "df1891de6f7bd28b.mp3",
+      "text": "To end the eternal winter, you must confront Auril herself. The path leads through the Caves of Hunger — a frozen dungeon within the Reghed Glacier. Ancient secrets lie buried in the ice, including a crashed Netherese city called Ythryn. But first, you must survive the glacier's deadly guardians.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Ghosts of Saltmarsh|0": {
+      "file": "2996c236ae0d6268.mp3",
+      "text": "The coastal town of Saltmarsh has a haunted house on the cliff — or so everyone says. Strange lights have been seen in the windows at night. The town council wants you to investigate. Inside, you find it's not ghosts but something far more mundane and dangerous: smugglers using the 'haunted' reputation as cover.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Ghosts of Saltmarsh|1": {
+      "file": "97a473a594eb4adc.mp3",
+      "text": "The smugglers' weapons were being sold to lizardfolk in the nearby marshes. The town council fears an attack and sends you to the lizardfolk lair. But things aren't what they seem — the lizardfolk are arming against a genuine threat: sahuagin sea devils massing for an assault on the entire coast.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Ghosts of Saltmarsh|2": {
+      "file": "d8ce541f9474a64b.mp3",
+      "text": "A merchant named Aubreck hires you to retrieve cargo from the Emperor of the Waves — a ship that sank near a mysterious island. When you reach the wreck, you discover it's been claimed by giant insects and worse. The island itself seems to be alive with danger, and a terrifying druid lurks at its heart.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Ghosts of Saltmarsh|3": {
+      "file": "41c93031583ad11c.mp3",
+      "text": "The sahuagin fortress lies beneath the waves. With your lizardfolk and merfolk allies, you must infiltrate the stronghold, gather intelligence on the sea devils' forces, and if possible, strike at their leaders before their invasion fleet launches. The underwater lair is vast, dark, and teeming with enemies.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Tyranny of Dragons|0": {
+      "file": "314edd774a04c0b1.mp3",
+      "text": "The town of Greenest burns. A blue dragon circles overhead while cultists and kobolds loot and pillage. Governor Nighthill watches from the keep as his town is destroyed. Somewhere in the chaos, a half-dragon champion named Langdedrosa Cyanwrath challenges the town's defenders to single combat.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Tyranny of Dragons|1": {
+      "file": "225e7271c4fc5e25.mp3",
+      "text": "Tracking the raiders to their camp, you discover a cave complex being used as a dragon hatchery. Dozens of dragon eggs sit in warm sand. The cultists are breeding an army of dragons for their queen — Tiamat herself. Frulam Mondath, a cult leader, oversees the operation.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Tyranny of Dragons|2": {
+      "file": "661c8397658372ae.mp3",
+      "text": "The Cult of the Dragon's plan becomes clear: they are gathering five dragon masks, one for each of Tiamat's heads, to perform a ritual at the Well of Dragons that will summon the Dragon Queen from the Nine Hells. You must rally the factions of the Sword Coast — the Harpers, the Order of the Gauntlet, the Emerald Enclave, the Lords' Alliance, and even the Zhentarim — into a coalition against the cult.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Tyranny of Dragons|3": {
+      "file": "296d9896c48e263c.mp3",
+      "text": "The final battle. The coalition forces assault the Well of Dragons while the cult attempts to complete the summoning ritual. Inside the caldera, cultists chant as reality tears open. Tiamat's five heads begin to emerge from the portal. You must stop the ritual, defeat Severin the cult leader, and if Tiamat has partially manifested — face the Dragon Queen herself.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Princes of the Apocalypse|0": {
+      "file": "851b76a9091e3b68.mp3",
+      "text": "The small town of Red Larch sits at a crossroads in the Dessarin Valley. Strange things have been happening: earthquakes, unusual weather, travelers gone missing. The elders seem nervous, hiding secrets. Beneath the town, ancient tunnels hold dark rituals and darker allegiances.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Princes of the Apocalypse|1": {
+      "file": "44bb5e610dc50700.mp3",
+      "text": "Four ancient keeps in the Sumber Hills serve as surface outposts for the elemental cults: Feathergale Spire (air), Rivergard Keep (water), Sacred Stone Monastery (earth), and Scarlet Moon Hall (fire). Each cult guards a passage to deeper temples below. The cults compete with each other even as they threaten the region.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Princes of the Apocalypse|2": {
+      "file": "9f5468b598bad99f.mp3",
+      "text": "Deep beneath the Sumber Hills, the four elemental temples converge at the Fane of the Eye — an ancient drow temple now serving as the nexus of elemental evil. The cult prophets wield devastating elemental weapons. To end the threat, you must delve into the deepest nodes where the princes of elemental evil stir.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Out of the Abyss|0": {
+      "file": "ec849916665d4bfb.mp3",
+      "text": "You awaken in chains in Velkynvelve, a drow outpost in the Underdark. Your captors are cruel and capricious. Fellow prisoners include a deep gnome, a kuo-toa, a myconid, and other unlikely allies. Escape seems impossible — but when demonic tremors shake the outpost, opportunity arises in the chaos.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Out of the Abyss|1": {
+      "file": "d56a15b43915cb9a.mp3",
+      "text": "Free but deep underground, you must navigate the lightless tunnels of the Underdark toward the surface. The journey passes through Sloobludop (mad kuo-toa village), Gracklstugh (duergar city), Neverlight Grove (myconid haven corrupted by Zuggtmoy), and the Darklake. Demon lords stalk the darkness — Demogorgon, Orcus, Juiblex, and others have broken free.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Out of the Abyss|2": {
+      "file": "a84ff2975ba83a24.mp3",
+      "text": "Reaching Menzoberranzan, the legendary drow city, is both dangerous and necessary. The drow are in chaos as demon lords threaten their domain. Unlikely alliances form as you seek the knowledge and allies needed to banish the demon lords back to the Abyss. The solution lies in a dark ritual that requires traveling to the very heart of madness.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "The Wild Beyond the Witchlight|0": {
+      "file": "bfbe7be6849227ee.mp3",
+      "text": "The Witchlight Carnival appears only once every eight years, and tonight is the night. Colorful tents, magical performers, and wondrous attractions await. But something is wrong — a shadow lurks beneath the merriment. Lost things and stolen memories. The carnival is a gateway to the Feywild, and a ticket to reclaiming what was taken from you.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "The Wild Beyond the Witchlight|1": {
+      "file": "1bc65d4097d1f428.mp3",
+      "text": "Through the portal lies Prismeer — a Feywild domain split into three splinters by the Hourglass Coven. Hither is a foggy swampland ruled by Bavlorna Blightstraw, a hag who hoards things she's stolen. Talking animals, lost children, and whimsical dangers fill this waterlogged realm.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "The Wild Beyond the Witchlight|2": {
+      "file": "846d0817bd08c450.mp3",
+      "text": "The second splinter is Thither — an ancient forest where time moves strangely. Granny Nightshade rules from a mountaintop theater, putting on plays with kidnapped performers. The trees whisper warnings, and a wayward prince needs your help to remember who he is.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "The Wild Beyond the Witchlight|3": {
+      "file": "c6576a0f689674be.mp3",
+      "text": "Yon is a frozen mountainous realm ruled by Endelyn Moongrave — a hag who sees the future and manipulates fate. At the pinnacle stands the Palace of Heart's Desire, where all stolen things are kept. To restore Prismeer and free its people, you must confront all three hags and break their hold on this domain.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Keys from the Golden Vault|0": {
+      "file": "01b440d1e7f1279e.mp3",
+      "text": "Your first job from the Golden Vault: infiltrate a carnival sideshow run by a corrupt collector and steal back a cursed gemstone before it drives the townsfolk mad. The carnival is full of distractions, guards, and unexpected obstacles. You'll need a plan — and the flexibility to improvise when it falls apart.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Keys from the Golden Vault|1": {
+      "file": "039d84a7ae68c744.mp3",
+      "text": "The Golden Vault needs you to infiltrate a prison — not to break someone out, but to retrieve a tattoo from a prisoner's back. The prisoner is a retired spy who encoded vital secrets in her body art. The prison is well-guarded, and the warden is both paranoid and corrupt.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Keys from the Golden Vault|2": {
+      "file": "76c65df6c0549a12.mp3",
+      "text": "A famous painting has been stolen from a museum and replaced with a forgery. The real painting is in the vault of a noble family's mansion during their annual gala. You must attend the party, locate the vault, steal back the painting, and escape without being noticed — all while navigating high-society intrigue.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Keys from the Golden Vault|3": {
+      "file": "8c351b8239b599c2.mp3",
+      "text": "The final heist: break into the most secure vault in the land, belonging to the corrupt archmage Vidorant. Magical wards, construct guardians, puzzle locks, and layers of defensive magic protect whatever dark secret the Golden Vault needs you to retrieve. This is the job that will define your legacy.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Phandelver and Below|0": {
+      "file": "c45dbc4be05b3380.mp3",
+      "text": "The adventure begins familiarly — you're escorting a wagon to Phandalin when you discover dead horses and signs of an ambush. But this time, the goblin threat is just the beginning. Something far stranger lurks beneath the Sword Mountains, and the missing dwarf Gundren Rockseeker has stumbled onto something worse than a lost mine.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Phandelver and Below|1": {
+      "file": "6cb63f4808e8427b.mp3",
+      "text": "Wave Echo Cave is different from what anyone expected. The Forge of Spells has been corrupted by Far Realm energy seeping through a crack in reality. Strange mutations affect the cave's creatures. Psionic whispers echo through the tunnels. The Black Spider sought power here, but what he found has driven him mad.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Phandelver and Below|2": {
+      "file": "65f4520005a7c3b5.mp3",
+      "text": "Beneath Wave Echo Cave, you discover a shattered obelisk of alien origin — a Far Realm artifact that is slowly tearing open a permanent gateway. Mind flayer influence spreads through the Underdark. The obelisk's fragments must be found and destroyed, but each piece is guarded by aberrant horrors.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    },
+    "Custom Campaign|0": {
+      "file": "b0d911f5a6ccf818.mp3",
+      "text": "The adventure begins. The Dungeon Master will set the scene and guide the story. Players, prepare your characters and await the DM's narration.",
+      "voiceId": "ouL9IsyrSnUkCmfnD02u",
+      "modelId": "eleven_v4"
+    }
+  }
 }
