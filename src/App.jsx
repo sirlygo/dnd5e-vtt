@@ -1228,7 +1228,7 @@ function SpellCard({sp}) {
   </div>;
 }
 
-function Combat({chars, mons, syncAction, isDM, combatState}) {
+function Combat({chars, mons, syncAction, isDM, aiDM, combatState}) {
   const {addMsg, pn} = useContext(AppCtx);
   const [targetIdx, setTargetIdx] = useState(null);
   const [attackMode, setAttackMode] = useState(null); // {attackerIdx, atk} when picking target
@@ -1450,13 +1450,26 @@ function Combat({chars, mons, syncAction, isDM, combatState}) {
     addMsg("system", `❌ ${c.name||c.n} removed.`);
   }, [combatants, turn, updateCombat, addMsg]);
 
+  const retryEncounter = useCallback(() => {
+    const party = combatants.filter(c => !c.isMon);
+    const maxFoes = party.length * (Math.min(...party.map(c => c.level || 1)) >= 3 ? 2 : 1);
+    const foes = combatants.filter(c => c.isMon).slice(0, maxFoes);
+    const freshParty = party.map(c => ({...c, hp: c.mhp, init: rd(20) + aMod(c.stats?.DEX || 10), actA: false, actB: false, actR: false, moved: 0}));
+    const freshFoes = foes.map(c => ({...c, curHp: c.hp, init: rd(20) + aMod(c.d || 10), actA: false, actB: false, actR: false, moved: 0}));
+    freshParty.forEach(c => syncAction({type:'UPDATE_CHAR', payload:c}));
+    const fresh = [...freshParty.sort((a,b) => b.init-a.init), ...freshFoes.sort((a,b) => b.init-a.init)];
+    updateCombat({combatants:fresh, turn:0, round:1, live:true});
+    setAttackMode(null); setTargetIdx(null);
+    addMsg('system', '🤖 DM: Encounter restarted. The party takes the opening turn.');
+  }, [combatants, updateCombat, syncAction, addMsg]);
+
   // Check if all monsters or all PCs dead
   const totalMons = combatants.filter(c => c.isMon).length;
   const totalPCs = combatants.filter(c => !c.isMon).length;
   const monsAlive = combatants.filter(c => c.isMon && (c.curHp ?? c.hp) > 0).length;
   const pcsAlive = combatants.filter(c => !c.isMon && c.hp > 0).length;
   const showVictory = totalMons > 0 && monsAlive === 0;
-  const showDefeat = totalPCs > 0 && pcsAlive === 0;
+  const showDefeat = totalPCs > 0 && pcsAlive === 0 && monsAlive > 0;
 
   return <div className="pnl">
     <div className="ph"><h3>⚔️ Combat {live ? `(${totalPCs}v${totalMons})` : ""}</h3><div className="fr gs">
@@ -1518,6 +1531,7 @@ function Combat({chars, mons, syncAction, isDM, combatState}) {
       {(showVictory || showDefeat) && <div className="pnl mb tc" style={{background: showVictory ? "rgba(58,138,74,.1)" : "rgba(139,26,26,.1)", borderColor: showVictory ? "rgba(58,138,74,.3)" : "rgba(139,26,26,.3)"}}>
         <div style={{fontSize:"1.5rem"}}>{showVictory ? "🏆" : "💀"}</div>
         <h3>{showVictory ? "Victory!" : "Defeat..."}</h3>
+        {showDefeat && aiDM && <button className="btn bp bs mm" onClick={retryEncounter}>Retry Encounter</button>}
         <button className="btn bp bs mm" onClick={endCombat}>{showVictory ? "Collect Rewards" : "End Combat"}</button>
       </div>}
       <div className="fc" style={{gap:2}}>
@@ -2478,11 +2492,13 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
       const j2=[...currentJournal,entry];
       addMsg("system",`🤖 DM: ${narr}`);
 
-      const shouldFight=chars.length>0&&scene?.encounter&&(cl.includes("attack")||cl.includes("fight")||cl.includes("confront")||cl.includes("storm")||cl.includes("enter")||scene.encounter.trigger==="always"||Math.random()>0.5);
+      const shouldFight=chars.some(c=>c.hp>0)&&scene?.encounter&&(cl.includes("attack")||cl.includes("fight")||cl.includes("confront")||cl.includes("storm")||cl.includes("enter")||cl.includes(scene.encounter.trigger)||scene.encounter.trigger==="always");
 
       if(shouldFight&&scene?.encounter){
         // Combat path
-        const monsToAdd=scene.encounter.monsters.map(mn=>{const t=MONSTERS.find(m=>m.n===mn);return t?{...t,id:uid(),curHp:t.hp}:null;}).filter(Boolean);
+        const livingParty=chars.filter(c=>c.hp>0);
+        const maxFoes=livingParty.length*(Math.min(...livingParty.map(c=>c.level||1))>=3?2:1);
+        const monsToAdd=scene.encounter.monsters.slice(0,maxFoes).map(mn=>{const t=MONSTERS.find(m=>m.n===mn);return t?{...t,id:uid(),curHp:t.hp}:null;}).filter(Boolean);
         syncAction({type:'SET_MONSTERS',payload:monsToAdd});
         const ee={type:"encounter",text:`⚔️ ${monsToAdd.map(m=>m.n).join(", ")} attack!`,ts:Date.now()};
         addMsg("system",`🤖 DM: ⚔️ Roll for initiative!`);
@@ -2497,9 +2513,11 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
             cmbs.push({...c,init,isMon:false,actA:false,actB:false,actR:false,atk,moved:0});
           });
           monsToAdd.forEach(m=>cmbs.push({n:m.n,ac:m.ac,hp:m.hp,curHp:m.hp,id:m.id,d:m.d,s:m.s,co:m.co,atk:m.atk||[],tr:m.tr,cr:m.cr,xp:m.xp,sp:m.sp,init:rd(20)+aMod(m.d||10),isMon:true,actA:false,actB:false,actR:false,moved:0}));
-          cmbs.sort((a,b)=>b.init-a.init);
+          // Solo AI encounters give the party an opening move; initiative orders each side.
+          cmbs.sort((a,b)=>Number(a.isMon)-Number(b.isMon)||b.init-a.init);
           syncAction({type:'COMBAT_UPDATE',payload:{combatants:cmbs,turn:0,round:1,live:true}});
           cmbs.forEach(c=>addMsg("roll",`${c.name||c.n}: Initiative ${c.init}`));
+          addMsg("system","🤖 DM: The party takes the opening turn.");
           setPage("combat");
           aiProcessing.current = false;
         },1500);
@@ -2530,6 +2548,7 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
     const cur=combatants[turn];if(!cur?.isMon)return;
     const hp=cur.curHp??cur.hp;
     if(cbtRef.current)clearTimeout(cbtRef.current);
+    let advanceTimer;
 
     cbtRef.current=setTimeout(()=>{
       const mn=cur.name||cur.n;
@@ -2542,10 +2561,10 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
         addMsg("system",`➡️ ${u[n]?.name||u[n]?.n}'s turn`);
         return;
       }
-      // Pick target (lowest HP alive PC)
+      // Spread attacks across living PCs instead of always focusing the weakest.
       const pcs=combatants.map((c,i)=>({...c,idx:i})).filter(c=>!c.isMon&&c.hp>0);
       if(!pcs.length){addMsg("system","🤖 No targets remain.");return;}
-      const tgt=pcs.sort((a,b)=>a.hp-b.hp)[0];
+      const tgt=pcs[Math.floor(Math.random()*pcs.length)];
       const atk=cur.atk?.length?cur.atk[0]:{n:"Attack",b:3,dm:"1d6+1 bludgeoning"};
       const roll2=rd(20),total=roll2+(atk.b||0),n20=roll2===20,n1=roll2===1,hits=n20||(!n1&&total>=(tgt.ac||10));
       let msg2=`🤖 🗡️ ${mn} attacks ${tgt.name} with ${atk.n}: 🎲 ${roll2}${atk.b?` ${ms(atk.b)}`:""} = ${total} vs AC ${tgt.ac}`;
@@ -2570,14 +2589,14 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
         return c;
       });
       if(dmg>0&&tgt.id)syncAction({type:'UPDATE_CHAR',payload:{...tgt,hp:Math.max(0,tgt.hp-dmg),idx:undefined}});
-      setTimeout(()=>{
+      advanceTimer=setTimeout(()=>{
         if(ni===0)addMsg("system",`📜 Round ${nr}!`);
         syncAction({type:'COMBAT_UPDATE',payload:{combatants:u,turn:ni,round:nr,live:true}});
         addMsg("system",`➡️ ${u[ni]?.name||u[ni]?.n}'s turn`);
       },1000);
     },2000);
-    return()=>{if(cbtRef.current)clearTimeout(cbtRef.current);};
-  },[aiDM,combatState.live,combatState.turn]);
+    return()=>{if(cbtRef.current)clearTimeout(cbtRef.current);if(advanceTimer)clearTimeout(advanceTimer);};
+  },[aiDM,combatState.live,combatState.turn,combatState.combatants]);
 
   // ── Auto-end combat when all monsters dead ──
   useEffect(()=>{
@@ -2873,7 +2892,7 @@ export default function App() {
             addMsg("system",`🛡️ ${ch.name} the ${ch.race} ${ch.cls} joins!`);
           }}/>}
 
-          {page==="combat"&&<Combat chars={chars} mons={mons} syncAction={syncAction} isDM={isDM} combatState={combatState}/>}
+          {page==="combat"&&<Combat chars={chars} mons={mons} syncAction={syncAction} isDM={isDM} aiDM={aiDM} combatState={combatState}/>}
           {page==="map"&&<BattleMap chars={chars} mons={mons} combatState={combatState} syncAction={syncAction} camp={camp} sceneData={sceneData} isDM={isDM}/>}
           {page==="dm"&&isDM&&<DMTools mons={mons} setMons={(newMons)=>{
             const val = typeof newMons === 'function' ? newMons(mons) : newMons;
