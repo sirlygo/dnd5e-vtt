@@ -330,7 +330,7 @@ const CAMPAIGNS = [
 ];
 
 // ─── SESSION PLAY COMPONENT ──────────────────────────────────
-function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneData, setPage}) {
+function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneData, setPage, onCreateCharacter}) {
   const {addMsg, pn, sess} = useContext(AppCtx);
   const [dmNarration, setDmNarration] = useState("");
   const [customSceneTitle, setCustomSceneTitle] = useState("");
@@ -507,7 +507,12 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
       </div>
 
       {/* Player Choices */}
-      {scene?.choices && !choiceMade && (
+      {!isDM && chars.length === 0 && <div className="pnl tc mm" style={{padding:24}}>
+        <h3>Create a character to begin</h3>
+        <div className="td2 mt mb">Your hero will join the party before the first choice or encounter.</div>
+        <button className="btn bp" onClick={onCreateCharacter}>🛡️ Create Character</button>
+      </div>}
+      {scene?.choices && !choiceMade && (isDM || chars.length > 0) && (
         <div className="mm">
           <label>What do you do?</label>
           <div className="choice-grid">
@@ -920,12 +925,13 @@ function CharCreate({onDone}) {
     hp:0,mhp:0,thp:0,ac:10,ds:{s:0,f:0},conds:[],id:uid()});
   const race=RACES[ch.race],cls=CLASSES[ch.cls],bg=BACKGROUNDS[ch.bg];
   const tStats=useMemo(()=>{const s={...ch.stats};if(race?.ab)Object.entries(race.ab).forEach(([k,v])=>{if(s[k]!=null)s[k]+=v;});return s;},[ch.stats,race]);
-  const cHP=useCallback(()=>cls?(cls.hd+aMod(tStats.CON)):10,[cls,tStats]);
+  const cHP=useCallback(()=>cls?Math.max(1,cls.hd+aMod(tStats.CON)):10,[cls,tStats]);
   const cAC=useCallback(()=>{const d=aMod(tStats.DEX);if(ch.cls==="Barbarian")return 10+d+aMod(tStats.CON);if(ch.cls==="Monk")return 10+d+aMod(tStats.WIS);return 10+d;},[ch.cls,tStats]);
-  const fin=useCallback(()=>{const hp=cHP(),ac=cAC(),p=pb(1),init=aMod(tStats.DEX),pp=10+aMod(tStats.WIS)+(ch.skills.includes("Perception")?p:0);
+  const skills=[...new Set([...(bg?.sk||[]),...ch.skills])];
+  const fin=useCallback(()=>{if(!ch.name.trim())return;const hp=cHP(),ac=cAC(),p=pb(1),init=aMod(tStats.DEX),pp=10+aMod(tStats.WIS)+(skills.includes("Perception")?p:0);
     const bgEquip = bg?.eq ? bg.eq.split(", ").filter(Boolean) : [];
-    onDone({...ch,stats:tStats,mhp:hp,hp,ac,init,pb:p,pp,st:cls?.st||[],feats:cls?.ft?.[1]||[],speed:race?.sp||30,dv:race?.dv||0,traits:race?.tr||[],equip:bgEquip,gold:parseInt(bg?.eq?.match(/(\d+)\s*gp/)?.[1])||0});
-  },[ch,tStats,cHP,cAC,cls,race,onDone]);
+    onDone({...ch,name:ch.name.trim(),skills,stats:tStats,mhp:hp,hp,ac,init,pb:p,pp,st:cls?.st||[],feats:cls?.ft?.[1]||[],speed:race?.sp||30,dv:race?.dv||0,traits:race?.tr||[],equip:bgEquip,gold:parseInt(bg?.eq?.match(/(\d+)\s*gp/)?.[1])||0});
+  },[ch,skills,tStats,cHP,cAC,cls,race,bg,onDone]);
   const steps=["Name & Race","Class","Background","Ability Scores","Skills & Spells","Review"];
 
   return <div style={{maxWidth:860,margin:"0 auto"}}>
@@ -1010,9 +1016,9 @@ function CharCreate({onDone}) {
           <div className="dv"/>
           <div className="ts"><b>Initiative:</b> {ms(aMod(tStats.DEX))}</div>
           <div className="ts"><b>Proficiency:</b> +{pb(1)}</div>
-          <div className="ts"><b>Passive Perception:</b> {10+aMod(tStats.WIS)+(ch.skills.includes("Perception")?pb(1):0)}</div>
+          <div className="ts"><b>Passive Perception:</b> {10+aMod(tStats.WIS)+(skills.includes("Perception")?pb(1):0)}</div>
           <div className="ts"><b>Saves:</b> {cls?.st?.join(", ")}</div>
-          {ch.skills.length>0&&<div className="ts"><b>Skills:</b> {ch.skills.join(", ")}</div>}
+          {skills.length>0&&<div className="ts"><b>Skills:</b> {skills.join(", ")}</div>}
           {ch.spells.length>0&&<div className="ts"><b>Spells:</b> {ch.spells.map(s=>s.n).join(", ")}</div>}
         </div>
         <div>
@@ -1024,7 +1030,7 @@ function CharCreate({onDone}) {
           {cls?.ft?.[1]&&<div className="mm"><label>Class Features</label><div className="fr gs mt">{cls.ft[1].map(f=><span key={f} className="bdg bdg-a">{f}</span>)}</div></div>}
         </div>
       </div>
-      <div className="dv"/><div className="tc"><button className="btn bp bl" onClick={fin}>⚔️ Complete Character</button></div>
+      <div className="dv"/><div className="tc">{!ch.name.trim()&&<div className="ts tr mb">Enter a character name on the first step.</div>}<button className="btn bp bl" onClick={fin} disabled={!ch.name.trim()}>⚔️ Complete Character</button></div>
     </div>}
 
     <div className="fb ml">
@@ -2421,7 +2427,7 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
       const j2=[...currentJournal,entry];
       addMsg("system",`🤖 DM: ${narr}`);
 
-      const shouldFight=scene?.encounter&&(cl.includes("attack")||cl.includes("fight")||cl.includes("confront")||cl.includes("storm")||cl.includes("enter")||scene.encounter.trigger==="always"||Math.random()>0.5);
+      const shouldFight=chars.length>0&&scene?.encounter&&(cl.includes("attack")||cl.includes("fight")||cl.includes("confront")||cl.includes("storm")||cl.includes("enter")||scene.encounter.trigger==="always"||Math.random()>0.5);
 
       if(shouldFight&&scene?.encounter){
         // Combat path
@@ -2551,11 +2557,13 @@ const loadApiKey = () => { try { return localStorage.getItem(API_KEY_STORE)||"";
 const saveApiKey = (k) => { try { localStorage.setItem(API_KEY_STORE, k); } catch(e){} };
 
 export default function App() {
-  const [savedGame] = useState(() => loadSave());
+  const [savedGame,setSavedGame] = useState(() => loadSave());
+  const [saveReady,setSaveReady] = useState(() => !loadSave()?.camp);
   const [sess,setSess]=useState(null);const [page,setPage]=useState("campaign");
   const [chars,setChars]=useState([]);const [aCh,setACh]=useState(0);
   const [mons,setMons]=useState([]);const [camp,setCamp]=useState(null);
   const [msgs,setMsgs]=useState([]);const [creating,setCreating]=useState(false);
+  const [createForCampaign,setCreateForCampaign]=useState(false);
   const [sceneData,setSceneData]=useState({sceneIdx:0,journal:[],choiceMade:false,waitingForDM:false,playerActions:[]});
   const [combatState,setCombatState]=useState({combatants:[],turn:0,round:1,live:false});
   const [apiKey,setApiKey]=useState(loadApiKey);
@@ -2564,11 +2572,12 @@ export default function App() {
 
   // ── Auto-save game state to localStorage ──
   useEffect(() => {
+    if (!sess || !saveReady) return;
     const saveTimer = setTimeout(() => {
       writeSave({ chars, mons, camp, msgs: msgs.slice(-100), sceneData, combatState, savedAt: Date.now() });
     }, 500);
     return () => clearTimeout(saveTimer);
-  }, [chars, mons, camp, msgs, sceneData, combatState]);
+  }, [sess, saveReady, chars, mons, camp, msgs, sceneData, combatState]);
 
   const mp = useMultiplayer(sess);
 
@@ -2753,8 +2762,8 @@ export default function App() {
           {apiKey && <span className="bdg bdg-g tx">✓ Set</span>}</>}
         </div>
         <div className="fr gs">
-          <button className="btn bs" onClick={()=>{if(confirm("Save current game state?"))addMsg("system","💾 Game saved!");}}>💾 Save</button>
-          <button className="btn bs bd" onClick={()=>{if(confirm("Clear ALL saved data? This cannot be undone.")){clearSave();setChars([]);setMons([]);setCamp(null);setSceneData({sceneIdx:0,journal:[],choiceMade:false,waitingForDM:false,playerActions:[]});setCombatState({combatants:[],turn:0,round:1,live:false});setMsgs([]);addMsg("system","🗑️ Save data cleared.");}}}> 🗑️ Clear Save</button>
+          <button className="btn bs" onClick={()=>{writeSave({chars,mons,camp,msgs:msgs.slice(-100),sceneData,combatState,savedAt:Date.now()});setSaveReady(true);addMsg("system","💾 Game saved!");}}>💾 Save</button>
+          <button className="btn bs bd" onClick={()=>{if(confirm("Clear ALL saved data? This cannot be undone.")){setSaveReady(false);setSavedGame(null);clearSave();setChars([]);setMons([]);setCamp(null);setSceneData({sceneIdx:0,journal:[],choiceMade:false,waitingForDM:false,playerActions:[]});setCombatState({combatants:[],turn:0,round:1,live:false});setMsgs([]);}}}> 🗑️ Clear Save</button>
           {savedGame && <span className="tx td2">Last save: {new Date(savedGame?.savedAt||0).toLocaleString()}</span>}
         </div>
         <button className="btn bs bg" onClick={()=>setShowSettings(false)}>Close ✕</button>
@@ -2773,38 +2782,43 @@ export default function App() {
         if(savedGame?.chars)setChars(savedGame.chars);if(savedGame?.mons)setMons(savedGame.mons);
         if(savedGame?.camp)setCamp(savedGame.camp);if(savedGame?.sceneData)setSceneData(savedGame.sceneData);
         if(savedGame?.combatState)setCombatState(savedGame.combatState);if(savedGame?.msgs)setMsgs(savedGame.msgs.slice(-50));
+        setSavedGame(null);setSaveReady(true);
         addMsg("system","💾 Game resumed from save!");
       }}>Resume Game</button>
-      <button className="btn bs" style={{marginLeft:8}} onClick={()=>{clearSave();}}>Dismiss</button>
+      <button className="btn bs" style={{marginLeft:8}} onClick={()=>{clearSave();setSavedGame(null);setSaveReady(true);}}>Dismiss</button>
     </div>}
 
     <div className="container" style={{maxWidth:1360,margin:"0 auto",padding:"16px 14px 40px"}}>
       <div className="lay" style={{display:"grid",gridTemplateColumns:"1fr 320px",gap:16}}>
         <div>
-          {page==="campaign"&&!camp&&<CampSel onSel={c=>{
+          {page==="campaign"&&!camp&&sess.host&&<CampSel onSel={c=>{
+            setSavedGame(null);setSaveReady(true);
             syncAction({type:'SET_CAMPAIGN', payload: c});
             syncAction({type:'SCENE_UPDATE', payload: {sceneIdx:0,journal:[],choiceMade:false,waitingForDM:false,playerActions:[]}});
             addMsg("system",`📜 Campaign: ${c.n}`);
+            if (!isDM && chars.length === 0) {setCreateForCampaign(true);setCreating(true);setPage("characters");}
           }}/>}
-          {page==="campaign"&&camp&&<SessionPlay camp={camp} isDM={isDM} aiDM={aiDM} chars={chars} mons={mons} sceneData={sceneData} setPage={setPage} setMons={(newMons)=>{
+          {page==="campaign"&&!camp&&!sess.host&&<div className="pnl tc" style={{padding:40}}>Waiting for the host to choose a campaign...</div>}
+          {page==="campaign"&&camp&&<SessionPlay camp={camp} isDM={isDM} aiDM={aiDM} chars={chars} mons={mons} sceneData={sceneData} setPage={setPage} onCreateCharacter={()=>{setCreateForCampaign(true);setCreating(true);setPage("characters");}} setMons={(newMons)=>{
             const val = typeof newMons === 'function' ? newMons(mons) : newMons;
             syncAction({type:'SET_MONSTERS',payload:val});
           }} syncAction={syncAction}/>}
 
           {page==="characters"&&!creating&&<div className="afu">
-            <div className="fb mb"><h2>Characters ({chars.length})</h2><button className="btn bp" onClick={()=>setCreating(true)}>+ New</button></div>
+            <div className="fb mb"><h2>Characters ({chars.length})</h2><button className="btn bp" onClick={()=>{setCreateForCampaign(false);setCreating(true);}}>+ New</button></div>
             {chars.length>0?<div>{chars.length>1&&<div className="fr mb">{chars.map((c,i)=><button key={c.id} className={`btn bs ${aCh===i?"bp":""}`} onClick={()=>setACh(i)}>{c.name||`Char ${i+1}`}</button>)}</div>}
-              <CharSheet ch={chars[aCh]} onUp={u=>{
+              <CharSheet ch={chars[Math.min(aCh,chars.length-1)]} onUp={u=>{
                 syncAction({type:'UPDATE_CHAR', payload: u});
               }}/></div>
             :<div className="pnl tc" style={{padding:50}}>
               <div style={{fontSize:"2.5rem",marginBottom:12}}>🛡️</div><h3>No Characters</h3>
               <div className="td2 mt mb">Create your first character.</div>
-              <button className="btn bp bl" onClick={()=>setCreating(true)}>⚔️ Create Character</button></div>}
+              <button className="btn bp bl" onClick={()=>{setCreateForCampaign(false);setCreating(true);}}>⚔️ Create Character</button></div>}
           </div>}
           {page==="characters"&&creating&&<CharCreate onDone={ch=>{
             syncAction({type:'ADD_CHAR', payload: ch});
             setACh(chars.length);setCreating(false);
+            if(createForCampaign){setPage("campaign");setCreateForCampaign(false);}
             addMsg("system",`🛡️ ${ch.name} the ${ch.race} ${ch.cls} joins!`);
           }}/>}
 
