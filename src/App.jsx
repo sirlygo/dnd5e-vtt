@@ -1761,6 +1761,11 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
   const sceneKey = `${camp?.n || 'sandbox'}|${sceneIdx}`;
   const mapTiles = useMemo(() => buildMapGeometry(sceneMap), [sceneMap]);
   const {cols, rows} = mapTiles;
+  const illustratedScenes = camp?.n === 'Lost Mine of Phandelver'
+    ? ['triboar-trail', 'goblin-trail', 'cragmaw-hideout', 'phandalin',
+       'redbrand-hideout', 'cragmaw-castle', 'wave-echo-cave', 'black-spider'] : [];
+  const sceneIllustration = illustratedScenes[sceneIdx];
+  const mapIllustration = `${import.meta.env.BASE_URL}maps/${sceneIllustration || (['road','forest','cave','dungeon','castle','town'].includes(sceneMap?.t) ? sceneMap.t : 'dungeon')}.webp`;
 
   // Terrain colors by type
   const terrainStyles = {
@@ -1855,6 +1860,12 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
     .map-token{font-size:1rem;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:grab;position:relative;z-index:3;border:2px solid;box-shadow:0 2px 6px rgba(0,0,0,.7)}
     .map-feat{font-size:1rem;position:absolute;pointer-events:none;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.9)}
     .map-grid-overlay{position:absolute;inset:0;border:1px solid ${ts.grid};pointer-events:none}
+    .painted-map .map-floor,.painted-map .map-path{background:rgba(0,0,0,.035)}
+    .painted-map .map-wall{background:rgba(16,15,16,.58);box-shadow:inset 0 0 7px rgba(0,0,0,.7)}
+    .painted-map .map-void{background:rgba(10,12,14,.78)}
+    .painted-map .map-floor:hover,.painted-map .map-path:hover{background:rgba(255,233,161,.19);filter:none}
+    .painted-map .map-feat{background:rgba(17,22,25,.7);border:1px solid rgba(240,216,161,.52);border-radius:50%;width:23px;height:23px;display:flex;align-items:center;justify-content:center;font-size:.8rem}
+    .painted-map .map-token{box-shadow:0 2px 9px #000,0 0 0 2px rgba(255,245,209,.3)}
   `;
 
   return <div className="pnl">
@@ -1870,7 +1881,7 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
     {sceneMap?.nm && <div className="ts td2 mb" style={{fontStyle:"italic"}}>{scene?.t} — {sceneMap.nm}</div>}
 
     <div style={{overflow:"auto",maxHeight:560,border:"1px solid var(--bdr)",borderRadius:5}}>
-      <div style={{display:"grid",gridTemplateColumns:`repeat(${cols},32px)`,gridTemplateRows:`repeat(${rows},32px)`,gap:0,background:ts.void,width:'max-content'}}>
+      <div className="painted-map" style={{display:"grid",gridTemplateColumns:`repeat(${cols},32px)`,gridTemplateRows:`repeat(${rows},32px)`,gap:0,backgroundColor:ts.void,backgroundImage:`url("${mapIllustration}")`,backgroundSize:'100% 100%',width:'max-content'}}>
         {Array.from({length: rows * cols}).map((_, idx) => {
           const c = idx % cols, r = Math.floor(idx / cols);
           const key = `${c}-${r}`;
@@ -1897,7 +1908,7 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
             title={`${c*5}ft, ${r*5}ft${tok ? ` — ${tok.name}` : ""}${feat?.label ? ` [${feat.label}]` : ""}${isCWall ? " [Wall]" : ""}`}>
             <div className="map-grid-overlay"/>
             {/* Feature emoji */}
-            {!isFog && !tok && feat && <span className="map-feat">{feat.emoji}</span>}
+            {!isFog && !tok && feat?.label && <span className="map-feat">{feat.emoji}</span>}
             {/* Token */}
             {!isFog && tok && (
               <div className="map-token" style={{background:tok.isMon?"rgba(139,26,26,.85)":"rgba(25,40,70,.85)", borderColor:tok.color||"#c9a84c"}}>
