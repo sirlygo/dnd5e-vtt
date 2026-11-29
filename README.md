@@ -84,6 +84,8 @@ Characters gain one level when their party completes a campaign, once per charac
 
 For adaptive narration that remembers recent actions and discoveries, enter your own Claude API key in the in-game Settings panel. The offline DM uses authored scene choices and short rule based responses.
 
+Each campaign scene has an illustrated story backdrop and a tactical map in the **Map** tab. Maps show the scene's rooms, paths, walls, landmarks, and character tokens. Click a token, then a reachable square to move it; positions are saved per scene. During combat, movement follows the active creature's speed.
+
 ## 🎙️ One-time recorded narration
 
 The game can play recorded ElevenLabs narration for its scripted campaign scenes. Audio is generated once into `public/narration/` and served as static MP3 files. Players can turn on automatic narration or press **Listen** on a scene. No ElevenLabs key is included in the website, and playback uses no credits. AI-generated and custom DM text stays on screen because it cannot be recorded in advance.

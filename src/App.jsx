@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, createContext, useContext } from "react";
 import narrationManifest from './narration-manifest.json';
 import { buildStoryPrompt, offlineNarration } from './storyEngine.js';
+import { buildMapGeometry, shortestMapPath } from './mapGeometry.js';
 
 /* ═══════════════════════════════════════════════════════════════════════
    D&D 5e VIRTUAL TABLETOP — COMPREHENSIVE SRD PLATFORM
@@ -352,6 +353,14 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
   const scenes = camp?.scenes || [];
   const {sceneIdx, journal, choiceMade, waitingForDM, playerActions} = sceneData;
   const scene = scenes[sceneIdx];
+  const sceneKind = scene?.map?.t || 'dungeon';
+  const storyKind = camp.n === 'Rime of the Frostmaiden' ? 'ice'
+    : camp.n === 'Ghosts of Saltmarsh' ? (sceneKind === 'dungeon' ? 'dungeon' : 'sea')
+    : camp.n === 'Tomb of Annihilation' ? (sceneKind === 'dungeon' ? 'dungeon' : 'jungle')
+    : camp.n === 'Descent into Avernus' ? (sceneKind === 'town' ? 'city' : 'hell')
+    : camp.n === 'Waterdeep: Dragon Heist' ? (sceneKind === 'dungeon' ? 'dungeon' : 'city')
+    : ['road','cave','town','castle','dungeon','forest'].includes(sceneKind) ? sceneKind : 'dungeon';
+  const storyArt = `${import.meta.env.BASE_URL}story/${storyKind}.png`;
   const playerName = pn || sess?.name || "Player";
   const clipFor = useCallback((entry) => {
     if (entry?.type !== 'scene') return null;
@@ -505,6 +514,11 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
     .scene-dot:hover{border-color:var(--gold);transform:scale(1.2)}
     .scene-dot.active{background:var(--gold);border-color:var(--goldb);box-shadow:0 0 8px rgba(201,168,76,.4)}
     .scene-dot.visited{background:var(--goldd)}
+    .choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .choice-btn{min-height:54px;padding:10px 14px;text-align:left;display:flex;align-items:center;gap:10px;background:rgba(201,168,76,.055);border:1px solid rgba(201,168,76,.24);border-radius:var(--rad);color:var(--ink);font:inherit;font-size:.9rem;line-height:1.35;cursor:pointer}
+    .choice-btn:hover,.choice-btn:focus-visible{background:rgba(201,168,76,.14);border-color:var(--gold);outline:none}
+    .choice-num{color:var(--gold);font-family:Cinzel,serif;font-weight:700;flex:none}
+    @media(max-width:650px){.choice-grid{grid-template-columns:1fr}}
     .dm-note{background:rgba(201,168,76,.04);border:1px dashed rgba(201,168,76,.2);border-radius:var(--rad);padding:10px;font-size:.8rem;color:var(--inkd)}
   `;
 
@@ -543,6 +557,12 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
           )}
         </div>
       )}
+
+      {scene && <div className="story-art mm" style={{position:'relative',overflow:'hidden',borderRadius:'var(--rad)',border:'1px solid var(--bdr)',height:'clamp(180px,28vw,320px)'}}>
+        <img src={storyArt} alt={`${scene.t} scene illustration`} style={{width:'100%',height:'100%',objectFit:'cover',display:'block'}}/>
+        <div style={{position:'absolute',inset:0,background:'linear-gradient(transparent 35%,rgba(7,7,10,.85))',pointerEvents:'none'}}/>
+        <div style={{position:'absolute',left:20,bottom:17,color:'var(--gold)',fontFamily:'Cinzel,serif',fontSize:'clamp(1.05rem,2.2vw,1.5rem)',textShadow:'0 2px 8px #000'}}>{scene.t}</div>
+      </div>}
 
       {/* Journal / Story Feed */}
       <div className="sess-journal" ref={journalRef}>
@@ -1678,72 +1698,62 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
   const [sel, setSel] = useState(null);
   const [wallM, setWallM] = useState(false);
   const [customWalls, setCustomWalls] = useState(new Set());
-  const cols = 24, rows = 18;
 
   // Get current scene map data
   const scenes = camp?.scenes || [];
   const sceneIdx = sceneData?.sceneIdx || 0;
   const scene = scenes[sceneIdx];
   const sceneMap = scene?.map;
+  const sceneKey = `${camp?.n || 'sandbox'}|${sceneIdx}`;
+  const mapTiles = useMemo(() => buildMapGeometry(sceneMap), [sceneMap]);
+  const {cols, rows} = mapTiles;
 
   // Terrain colors by type
   const terrainStyles = {
-    dungeon: {floor:"rgba(50,40,28,.65)",wall:"rgba(85,70,50,.92)",void:"rgba(8,6,4,.9)",grid:"rgba(201,168,76,.05)"},
-    cave: {floor:"rgba(45,38,32,.6)",wall:"rgba(75,60,45,.88)",void:"rgba(10,8,5,.9)",grid:"rgba(140,120,80,.05)"},
-    town: {floor:"rgba(55,50,35,.5)",wall:"rgba(90,75,55,.85)",void:"rgba(30,45,20,.4)",grid:"rgba(201,168,76,.06)"},
-    road: {floor:"rgba(50,45,30,.45)",wall:"rgba(30,55,25,.7)",void:"rgba(25,40,18,.5)",grid:"rgba(201,168,76,.04)"},
-    castle: {floor:"rgba(55,45,35,.6)",wall:"rgba(95,80,60,.92)",void:"rgba(8,6,4,.9)",grid:"rgba(201,168,76,.06)"},
-    forest: {floor:"rgba(30,45,20,.5)",wall:"rgba(20,50,15,.8)",void:"rgba(15,30,10,.6)",grid:"rgba(100,160,80,.05)"},
+    dungeon: {floor:'#655b51',path:'#73695c',wall:'#342d29',void:'#15191b',grid:'rgba(255,235,195,.16)'},
+    cave: {floor:'#625a50',path:'#766c5b',wall:'#302c2b',void:'#151b1d',grid:'rgba(235,218,183,.12)'},
+    town: {floor:'#456147',path:'#9e8d72',wall:'#4b4840',void:'#344d37',grid:'rgba(255,240,198,.13)'},
+    road: {floor:'#345444',path:'#927957',wall:'#263f34',void:'#21382e',grid:'rgba(255,237,190,.12)'},
+    castle: {floor:'#6b655d',path:'#7a7266',wall:'#302e30',void:'#14171c',grid:'rgba(255,232,205,.16)'},
+    forest: {floor:'#31523d',path:'#6c7750',wall:'#213d30',void:'#1c3027',grid:'rgba(220,255,204,.12)'},
   };
-
-  // Build map tiles from scene data
-  const mapTiles = useMemo(() => {
-    const floor = new Set();
-    const walls = new Set();
-    const features = new Map(); // key -> {emoji, label}
-
-    if (sceneMap) {
-      // Add rooms
-      (sceneMap.r || []).forEach(r => {
-        for(let x=r.x; x<r.x+r.w; x++) for(let y=r.y; y<r.y+r.h; y++) floor.add(`${x}-${y}`);
-      });
-      // Add corridors
-      (sceneMap.c || []).forEach(([x1,y1,x2,y2]) => {
-        const sx=Math.min(x1,x2),ex=Math.max(x1,x2),sy=Math.min(y1,y2),ey=Math.max(y1,y2);
-        for(let x=sx;x<=ex;x++) for(let y=sy;y<=ey;y++) floor.add(`${x}-${y}`);
-      });
-      // Add features
-      (sceneMap.f || []).forEach(f => {
-        features.set(`${f.x}-${f.y}`, {emoji: f.t, label: f.l || ""});
-        floor.add(`${f.x}-${f.y}`); // features are walkable
-      });
-    } else {
-      // Default: open grid
-      for(let x=0;x<cols;x++) for(let y=0;y<rows;y++) floor.add(`${x}-${y}`);
-    }
-    return {floor, walls, features};
-  }, [sceneMap, cols, rows]);
+  const worldStyles = {
+    'Rime of the Frostmaiden': {floor:'#728e9c',path:'#c9d4d8',wall:'#344d5d',void:'#263e4e',grid:'rgba(255,255,255,.22)'},
+    'Ghosts of Saltmarsh': {floor:'#426d70',path:'#b6a080',wall:'#31515d',void:'#254954',grid:'rgba(220,245,245,.17)'},
+    'Tomb of Annihilation': {floor:'#315e3d',path:'#8a7850',wall:'#284b34',void:'#1e3b2b',grid:'rgba(225,255,197,.13)'},
+    'Descent into Avernus': {floor:'#60443f',path:'#9d6653',wall:'#3b282a',void:'#302125',grid:'rgba(255,190,155,.14)'},
+    'Waterdeep: Dragon Heist': {floor:'#696b67',path:'#a69b88',wall:'#414547',void:'#353b3d',grid:'rgba(255,239,209,.15)'},
+  };
 
   // Tokens
   const [toks, setToks] = useState([]);
+  const lastMapScene = useRef(sceneKey);
   useEffect(() => {
+    setFog(new Set());
+    setCustomWalls(new Set());
+    setSel(null);
+  }, [sceneKey]);
+  useEffect(() => {
+    const changedScene = lastMapScene.current !== sceneKey;
+    lastMapScene.current = sceneKey;
+    const saved = sceneData?.mapTokens?.[sceneKey] || {};
     setToks(prev => {
-      const existing = new Map(prev.map(t => [t.id, t]));
+      const existing = changedScene ? new Map() : new Map(prev.map(t => [t.id, t]));
       const t = [];
       const pcSpawn = sceneMap?.pc || {x:2,y:2};
       const mnSpawn = sceneMap?.mn || {x:18,y:2};
       chars.forEach((c, i) => {
         const old = existing.get(c.id);
-        t.push(old ? {...old, name: c.name} : {id: c.id, name: c.name, em: "🛡️", col: pcSpawn.x+i, row: pcSpawn.y, isMon: false, color: ["#5a8ac5","#4a9a4a","#c9a84c","#c42b2b","#9a6abf","#c97a3c"][i%6]});
+        t.push(old ? {...old, name: c.name} : {id: c.id, name: c.name, em: "🛡️", col: saved[c.id]?.col ?? pcSpawn.x+i, row: saved[c.id]?.row ?? pcSpawn.y, isMon: false, color: ["#5a8ac5","#4a9a4a","#c9a84c","#c42b2b","#9a6abf","#c97a3c"][i%6]});
       });
       mons.forEach((m, i) => {
         const mid = m.id || `mon-${i}`;
         const old = existing.get(mid);
-        t.push(old ? {...old, name: m.n} : {id: mid, name: m.n, em: "👹", col: mnSpawn.x, row: mnSpawn.y+i, isMon: true, color: "#c42b2b"});
+        t.push(old ? {...old, name: m.n} : {id: mid, name: m.n, em: "👹", col: saved[mid]?.col ?? mnSpawn.x, row: saved[mid]?.row ?? mnSpawn.y+i, isMon: true, color: "#c42b2b"});
       });
       return t;
     });
-  }, [chars, mons, sceneMap]);
+  }, [chars, mons, sceneMap, sceneKey, sceneData?.mapTokens]);
 
   const click = (c, r) => {
     const key = `${c}-${r}`;
@@ -1755,8 +1765,19 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
       if (occupant) { setSel(occupant.id); return; }
       const tok = toks.find(t => t.id === sel);
       if (tok) {
-        const dist = (Math.abs(tok.col-c) + Math.abs(tok.row-r)) * 5;
-        setToks(p => p.map(t => t.id === sel ? {...t, col: c, row: r} : t));
+        const steps = shortestMapPath({x:tok.col,y:tok.row},{x:c,y:r},mapTiles,customWalls);
+        if (steps === null) { addMsg('system', '🗺️ No open path to that square.'); setSel(null); return; }
+        const dist = steps * 5;
+        if (combatState?.live) {
+          const active = combatState.combatants?.[combatState.turn];
+          if (active?.id !== tok.id || (tok.isMon && !isDM)) { addMsg('system','🗺️ Only the active combatant can move.'); setSel(null); return; }
+          const speed = Number.parseInt(active.sp, 10) || RACES[active.race]?.sp || 30;
+          if ((active.moved || 0) + dist > speed) { addMsg('system',`🗺️ ${tok.name} has only ${Math.max(0,speed-(active.moved||0))}ft of movement left.`); setSel(null); return; }
+          syncAction({type:'COMBAT_UPDATE',payload:{...combatState,combatants:combatState.combatants.map(cb=>cb.id===tok.id?{...cb,moved:(cb.moved||0)+dist}:cb)}});
+        }
+        const moved = toks.map(t => t.id === sel ? {...t, col: c, row: r} : t);
+        setToks(moved);
+        syncAction({type:'SCENE_UPDATE',payload:{...sceneData,mapTokens:{...sceneData.mapTokens,[sceneKey]:Object.fromEntries(moved.map(t=>[t.id,{col:t.col,row:t.row}]))}}});
         addMsg("system", `🗺️ ${tok.name} moves ${dist}ft`);
       }
       setSel(null);
@@ -1764,21 +1785,22 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
   };
   const at = (c, r) => toks.find(t => t.col === c && t.row === r);
 
-  const ts = terrainStyles[sceneMap?.t] || terrainStyles.dungeon;
+  const outdoors = ['road','town','forest'].includes(sceneMap?.t);
+  const ts = (outdoors && worldStyles[camp?.n]) || terrainStyles[sceneMap?.t] || terrainStyles.dungeon;
 
   const mapCSS = `
-    .map-cell{width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:.85rem;cursor:pointer;transition:all .1s;position:relative;border:none}
-    .map-floor{background:${ts.floor}}
-    .map-wall{background:${ts.wall};box-shadow:inset 0 0 4px rgba(0,0,0,.5)}
+    .map-cell{width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:.9rem;cursor:pointer;transition:filter .1s;position:relative;border:none;box-sizing:border-box}
+    .map-floor{background-color:${ts.floor};background-image:radial-gradient(circle at 20% 25%,rgba(255,255,255,.09),transparent 38%),radial-gradient(circle at 80% 78%,rgba(0,0,0,.19),transparent 43%)}
+    .map-path{background-color:${ts.path};background-image:repeating-linear-gradient(25deg,rgba(255,255,255,.045) 0 2px,transparent 2px 11px),radial-gradient(circle at 70% 30%,rgba(0,0,0,.14),transparent 55%)}
+    .map-wall{background-color:${ts.wall};background-image:linear-gradient(135deg,rgba(255,255,255,.12),transparent 50%),repeating-linear-gradient(90deg,transparent 0 13px,rgba(0,0,0,.28) 13px 15px);box-shadow:inset 0 0 5px rgba(0,0,0,.6)}
     .map-void{background:${ts.void}}
-    .map-floor:hover{background:rgba(201,168,76,.15)}
+    .map-floor:hover,.map-path:hover{filter:brightness(1.3)}
     .map-sel{outline:2px solid #e8c84c;z-index:2}
     .map-fog{background:rgba(0,0,0,.95)!important}
     .map-cwall{background:rgba(100,80,55,.95)!important;box-shadow:inset 0 0 6px rgba(0,0,0,.6)!important}
-    .map-token{font-size:.7rem;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:grab;position:relative;z-index:3;border:2px solid;box-shadow:0 2px 6px rgba(0,0,0,.5)}
-    .map-feat{font-size:.7rem;position:absolute;opacity:.7;pointer-events:none;z-index:1;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+    .map-token{font-size:1rem;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:grab;position:relative;z-index:3;border:2px solid;box-shadow:0 2px 6px rgba(0,0,0,.7)}
+    .map-feat{font-size:1rem;position:absolute;pointer-events:none;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.9)}
     .map-grid-overlay{position:absolute;inset:0;border:1px solid ${ts.grid};pointer-events:none}
-    .map-label{position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);font-size:.35rem;font-family:Cinzel,serif;color:#c9a84c;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;z-index:4;letter-spacing:.03em}
   `;
 
   return <div className="pnl">
@@ -1794,7 +1816,7 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
     {sceneMap?.nm && <div className="ts td2 mb" style={{fontStyle:"italic"}}>{scene?.t} — {sceneMap.nm}</div>}
 
     <div style={{overflow:"auto",maxHeight:560,border:"1px solid var(--bdr)",borderRadius:5}}>
-      <div style={{display:"grid",gridTemplateColumns:`repeat(${cols},28px)`,gridTemplateRows:`repeat(${rows},28px)`,gap:0,background:ts.void}}>
+      <div style={{display:"grid",gridTemplateColumns:`repeat(${cols},32px)`,gridTemplateRows:`repeat(${rows},32px)`,gap:0,background:ts.void,width:'max-content'}}>
         {Array.from({length: rows * cols}).map((_, idx) => {
           const c = idx % cols, r = Math.floor(idx / cols);
           const key = `${c}-${r}`;
@@ -1802,12 +1824,16 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
           const isFog = fog.has(key);
           const isCWall = customWalls.has(key);
           const isFloor = mapTiles.floor.has(key);
+          const isWall = mapTiles.walls.has(key);
+          const isPath = outdoors && mapTiles.paths.has(key);
           const feat = mapTiles.features.get(key);
           const isSelected = tok && tok.id === sel;
 
           let cellClass = "map-cell";
           if (isFog) cellClass += " map-fog";
           else if (isCWall) cellClass += " map-cwall";
+          else if (isWall) cellClass += " map-wall";
+          else if (isPath) cellClass += " map-path";
           else if (isFloor) cellClass += " map-floor";
           else cellClass += " map-void";
           if (isSelected) cellClass += " map-sel";
@@ -1818,8 +1844,6 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
             <div className="map-grid-overlay"/>
             {/* Feature emoji */}
             {!isFog && !tok && feat && <span className="map-feat">{feat.emoji}</span>}
-            {/* Feature label */}
-            {!isFog && feat?.label && !tok && <span className="map-label">{feat.label}</span>}
             {/* Token */}
             {!isFog && tok && (
               <div className="map-token" style={{background:tok.isMon?"rgba(139,26,26,.85)":"rgba(25,40,70,.85)", borderColor:tok.color||"#c9a84c"}}>
@@ -1832,8 +1856,8 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
     </div>
     <div className="fr mt" style={{gap:12}}>
       <div className="tx td2">5ft/cell • Click token → click destination</div>
-      {sceneMap && <div className="fr gs tx td2">
-        {(sceneMap.f || []).filter(f=>f.l).slice(0,6).map((f,i) => <span key={i}>{f.t} {f.l}</span>)}
+      {sceneMap && <div className="fr gs tx td2" style={{flexWrap:'wrap'}}>
+        {(sceneMap.f || []).filter(f=>f.l).map((f,i) => <span key={i} className="bdg">{f.t} {f.l}</span>)}
       </div>}
     </div>
   </div>;
