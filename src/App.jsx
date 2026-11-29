@@ -1016,6 +1016,57 @@ function StatGen({stats,setStats}) {
   </div>;
 }
 
+async function readCharacterPortrait(file) {
+  if (!file || !['image/png','image/jpeg','image/webp','image/gif'].includes(file.type))
+    throw new Error('Choose a PNG, JPG, WebP, or GIF image.');
+  if (file.size > 12 * 1024 * 1024) throw new Error('Choose an image under 12 MB.');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const side = Math.min(bitmap.width, bitmap.height);
+    const sx = (bitmap.width - side) / 2;
+    const sy = (bitmap.height - side) / 2;
+    for (const size of [384, 256, 192]) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      canvas.getContext('2d').drawImage(bitmap, sx, sy, side, side, 0, 0, size, size);
+      const portrait = canvas.toDataURL('image/webp', 0.76);
+      if (portrait.length < 300000) return portrait;
+    }
+    throw new Error('This image is too detailed to save as a portrait. Try a smaller file.');
+  } finally { bitmap.close?.(); }
+}
+
+function PortraitEditor({character, onChange}) {
+  const inputRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const upload = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setError('');
+    try { onChange(await readCharacterPortrait(file)); }
+    catch (err) { setError(err.message || 'Could not read that image.'); }
+    finally { setBusy(false); }
+  };
+
+  return <div className="fr gs" style={{alignItems:'center',flexWrap:'wrap'}}>
+    <div style={{width:96,height:96,borderRadius:8,overflow:'hidden',border:'2px solid var(--goldd)',background:'rgba(201,168,76,.09)',display:'grid',placeItems:'center',flex:'none'}}>
+      {character.portrait ? <img src={character.portrait} alt={`${character.name || 'Character'} portrait`} style={{width:'100%',height:'100%',objectFit:'cover'}}/>
+        : <span aria-hidden="true" style={{fontSize:'2.5rem'}}>🛡️</span>}
+    </div>
+    <div className="fc gs">
+      <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload} aria-label="Choose character portrait" style={{display:'none'}}/>
+      <button type="button" className="btn bs" disabled={busy} onClick={()=>inputRef.current?.click()}>{busy ? 'Processing image...' : character.portrait ? 'Change Portrait' : 'Upload Portrait'}</button>
+      {character.portrait && <button type="button" className="btn bs" onClick={()=>{setError('');onChange(null);}}>Remove Portrait</button>}
+      {error && <span className="ts tr" role="alert">{error}</span>}
+      <span className="ts td2">PNG, JPG, WebP, or GIF • cropped to a square</span>
+    </div>
+  </div>;
+}
+
 function CharCreate({onDone}) {
   const [step,setSt]=useState(0);
   const [ch,setCh]=useState({name:"",race:"Human",cls:"Fighter",bg:"Soldier",align:"True Neutral",level:1,
@@ -1037,6 +1088,7 @@ function CharCreate({onDone}) {
     <div className="tabs mb">{steps.map((s,i)=><button key={s} className={`tab ${step===i?"a":""}`} onClick={()=>setSt(i)}>{s}</button>)}</div>
 
     {step===0&&<div className="pnl afu"><div className="fc gl">
+      <PortraitEditor character={ch} onChange={portrait=>setCh(c=>({...c,portrait}))}/>
       <div><label>Character Name</label><input type="text" value={ch.name} onChange={e=>setCh(c=>({...c,name:e.target.value}))} placeholder="Enter character name..." style={{fontSize:"1.1rem"}}/></div>
       <div className="g2"><div><label>Race</label>
         <select value={ch.race} onChange={e=>setCh(c=>({...c,race:e.target.value}))}>{Object.keys(RACES).map(r=><option key={r}>{r}</option>)}</select>
@@ -1102,6 +1154,7 @@ function CharCreate({onDone}) {
       <h3 className="mb">Character Summary</h3>
       <div className="g2 gl">
         <div>
+          {ch.portrait && <img src={ch.portrait} alt={`${ch.name || 'Character'} portrait`} style={{width:104,height:104,objectFit:'cover',borderRadius:8,border:'2px solid var(--goldd)',marginBottom:10}}/>}
           <div style={{fontSize:"1.3rem",fontFamily:"Cinzel",fontWeight:700,color:"var(--gold)"}}>{ch.name||"Unnamed Hero"}</div>
           <div className="td2">{ch.race} {ch.cls} • Level {ch.level}</div>
           <div className="td2">{ch.bg} • {ch.align}</div>
@@ -1152,9 +1205,10 @@ function CharSheet({ch,onUp}) {
   const hpc=hpp>50?"hpg":hpp>25?"hpy":"hpr";
 
   return <div className="pnl">
-    <div className="fb mb"><div>
-      <h2 style={{marginBottom:0}}>{ch.name||"Unnamed"}</h2>
-      <div className="td2 ts">{ch.race} {ch.cls} • Level {ch.level} • {ch.align}</div>
+    <div className="fb mb"><div className="fr gs" style={{alignItems:'center',flexWrap:'wrap'}}>
+      <PortraitEditor character={ch} onChange={portrait=>onUp({id:ch.id,portrait})}/>
+      <div><h2 style={{marginBottom:0}}>{ch.name||"Unnamed"}</h2>
+        <div className="td2 ts">{ch.race} {ch.cls} • Level {ch.level} • {ch.align}</div></div>
     </div><div className="fr gs">
       <button className="btn bs" onClick={rollInit}>🎲 Initiative</button>
     </div></div>

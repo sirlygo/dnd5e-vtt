@@ -82,6 +82,8 @@ Without a Claude API key, choose from the authored actions in each scene. The of
 
 Characters gain one level when their party completes a campaign, once per character for each campaign. The character sheet has no manual level-up control. The default one-scene Custom Campaign is an open sandbox and does not grant an AI DM completion reward.
 
+You can upload a portrait while creating a character or from their Character panel. The image is cropped and compressed in your browser, then saved with the character; it also appears for other players in the same room.
+
 For adaptive narration that remembers recent actions and discoveries, enter your own Claude API key in the in-game Settings panel. The offline DM uses authored scene choices and short rule based responses.
 
 Each campaign scene has an illustrated story backdrop and a tactical map in the **Map** tab. Maps show the scene's rooms, paths, walls, landmarks, and character tokens. Click a token, then a reachable square to move it; positions are saved per scene. During combat, movement follows the active creature's speed.
