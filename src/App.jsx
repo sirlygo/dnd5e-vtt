@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo, createContext, useContext } from "react";
+import narrationManifest from './narration-manifest.json';
 
 /* ═══════════════════════════════════════════════════════════════════════
    D&D 5e VIRTUAL TABLETOP — COMPREHENSIVE SRD PLATFORM
@@ -340,11 +341,47 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
   const [showEncounter, setShowEncounter] = useState(false);
   const journalRef = useRef(null);
   const initRef = useRef(false);
+  const audioRef = useRef(null);
+  const [playingKey, setPlayingKey] = useState(null);
+  const [narratorOn, setNarratorOn] = useState(() => {
+    try { return localStorage.getItem('dnd5e-narrator-on') === 'true'; } catch { return false; }
+  });
 
   const scenes = camp?.scenes || [];
   const {sceneIdx, journal, choiceMade, waitingForDM, playerActions} = sceneData;
   const scene = scenes[sceneIdx];
   const playerName = pn || sess?.name || "Player";
+  const clipFor = useCallback((entry) => {
+    if (entry?.type !== 'scene') return null;
+    const index = scenes.findIndex(s => s.t === entry.title && s.narr === entry.text);
+    if (index < 0) return null;
+    const key = `${camp.n}|${index}`;
+    const clip = narrationManifest.clips[key];
+    return clip?.text === entry.text ? { key, clip } : null;
+  }, [camp.n, scenes]);
+  const stopNarration = useCallback(() => {
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    setPlayingKey(null);
+  }, []);
+  const playNarration = useCallback((entry) => {
+    const found = clipFor(entry);
+    if (!found) return;
+    if (audioRef.current) audioRef.current.pause();
+    const audio = new Audio(`${import.meta.env.BASE_URL}narration/${found.clip.file}`);
+    audioRef.current = audio;
+    setPlayingKey(found.key);
+    audio.onended = () => { if (audioRef.current === audio) { audioRef.current = null; setPlayingKey(null); } };
+    audio.onerror = audio.onended;
+    audio.play().catch(audio.onended);
+  }, [clipFor]);
+  const toggleNarrator = () => {
+    const next = !narratorOn;
+    setNarratorOn(next);
+    try { localStorage.setItem('dnd5e-narrator-on', String(next)); } catch {}
+    if (next) playNarration([...journal].reverse().find(e => clipFor(e)));
+    else stopNarration();
+  };
+  const hasNarration = scenes.some((scene, index) => narrationManifest.clips[`${camp.n}|${index}`]?.text === scene.narr);
 
   // Helper to update synced scene data
   const updateScene = useCallback((updates) => {
@@ -355,6 +392,13 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
   useEffect(() => {
     if (journalRef.current) journalRef.current.scrollTop = journalRef.current.scrollHeight;
   }, [journal]);
+  useEffect(() => {
+    const latest = journal[journal.length - 1];
+    if (!latest) return;
+    stopNarration();
+    if (narratorOn && clipFor(latest)) playNarration(latest);
+  }, [journal, clipFor, playNarration, stopNarration]);
+  useEffect(() => () => { if (audioRef.current) audioRef.current.pause(); }, []);
 
   const postNarration = useCallback((text, title) => {
     if (!text.trim()) return;
@@ -472,6 +516,9 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
           </div>
         </div>
         <div className="fr gs">
+          {hasNarration && <button className={`btn bs ${narratorOn ? 'bp' : ''}`} onClick={toggleNarrator} aria-pressed={narratorOn}>
+            🔊 Narrator {narratorOn ? 'On' : 'Off'}
+          </button>}
           {scene?.encounter && isDM && !showEncounter && (
             <button className="btn bs bd" onClick={triggerEncounter}>⚔️ Trigger Encounter</button>
           )}
@@ -502,6 +549,10 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
             {entry.type === 'encounter' && <span>⚔️ </span>}
             {entry.type === 'action' && <span>🎭 </span>}
             {entry.text}
+            {clipFor(entry) && <div className="mt"><button className="btn bs" onClick={() => {
+              const found = clipFor(entry);
+              if (playingKey === found.key) stopNarration(); else playNarration(entry);
+            }}>{playingKey === clipFor(entry).key ? '⏹ Stop' : '▶ Listen'}</button></div>}
           </div>
         ))}
       </div>
