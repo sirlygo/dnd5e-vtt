@@ -436,9 +436,9 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
     }
   }, [sceneIdx, scenes, journal, sceneData.completed, camp.n, updateScene, addMsg, syncAction]);
 
-  const handleChoice = useCallback((choice) => {
+  const handleChoice = useCallback((choice, skill = actionSkill) => {
     if (choiceMade || !choice.trim()) return;
-    const action = {player: playerName, choice: choice.trim(), skill: actionSkill, ts: Date.now()};
+    const action = {player: playerName, choice: choice.trim(), skill, ts: Date.now()};
     const entry = {type:"action", text: `${playerName}: ${action.choice}`, ts: Date.now()};
     updateScene({
       journal: [...journal, entry],
@@ -568,22 +568,32 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
       </div>}
       {!sceneData.completed && !choiceMade && !waitingForDM && !combatState?.live && (isDM || chars.length > 0) && (
         <div className="mm fc" style={{gap:8}}>
-          <label htmlFor="party-action">What do you do?</label>
-          <textarea id="party-action" value={actionText} onChange={e=>setActionText(e.target.value)}
-            placeholder="Describe your action in your own words, such as searching the room, questioning a stranger, or sneaking past a guard."
-            style={{minHeight:75,resize:"vertical"}}/>
-          <div className="fr gs" style={{flexWrap:"wrap"}}>
-            <select value={actionSkill} onChange={e=>setActionSkill(e.target.value)} aria-label="Skill for this action" style={{maxWidth:220}}>
-              <option value="auto">DM chooses the check</option>
-              <option value="none">No roll (roleplay)</option>
-              {SKILLS.map(skill=><option key={skill.name} value={skill.name}>{skill.name}</option>)}
-            </select>
-            <button className="btn bp" onClick={()=>handleChoice(actionText)} disabled={!actionText.trim()}>🎲 Take Action</button>
-            {aiDM && camp.n !== 'Custom Campaign' && sceneData.progress > 0 && !combatState?.live &&
-              <button className="btn" onClick={()=>advanceScene()}>{sceneIdx < scenes.length - 1 ? "Explore Next Scene →" : "🏆 Finish Campaign"}</button>}
-          </div>
-          <div className="tx td2">Try multiple actions here. Use No roll for dialogue or simple actions; use a check when failure matters.</div>
-          {aiDM && !apiKey && <div className="tx td2">Offline DM uses dice and short responses to your exact action. Add a Claude API key in Settings for adaptive story narration.</div>}
+          {aiDM && !apiKey ? <>
+            <label>What do you do?</label>
+            {camp.n === 'Custom Campaign' ? <div className="tx td2">Custom Campaign needs a human DM or a Claude API key to create its story.</div>
+              : <div className="choice-grid">
+                {(scene?.choices || []).map((choice, i) => <button key={i} className="choice-btn" onClick={()=>handleChoice(choice, 'auto')}>
+                  <span className="choice-num">{i + 1}.</span>{choice}
+                </button>)}
+              </div>}
+            <div className="tx td2">Offline play uses the choices written for each scene. Checks and combat still decide what happens next.</div>
+          </> : <>
+            <label htmlFor="party-action">What do you do?</label>
+            <textarea id="party-action" value={actionText} onChange={e=>setActionText(e.target.value)}
+              placeholder="Describe your action in your own words, such as searching the room, questioning a stranger, or sneaking past a guard."
+              style={{minHeight:75,resize:"vertical"}}/>
+            <div className="fr gs" style={{flexWrap:"wrap"}}>
+              <select value={actionSkill} onChange={e=>setActionSkill(e.target.value)} aria-label="Skill for this action" style={{maxWidth:220}}>
+                <option value="auto">DM chooses the check</option>
+                <option value="none">No roll (roleplay)</option>
+                {SKILLS.map(skill=><option key={skill.name} value={skill.name}>{skill.name}</option>)}
+              </select>
+              <button className="btn bp" onClick={()=>handleChoice(actionText)} disabled={!actionText.trim()}>🎲 Take Action</button>
+            </div>
+            <div className="tx td2">Try multiple actions here. Use No roll for dialogue or simple actions; use a check when failure matters.</div>
+          </>}
+          {aiDM && camp.n !== 'Custom Campaign' && sceneData.progress > 0 &&
+            <button className="btn" onClick={()=>advanceScene()}>{sceneIdx < scenes.length - 1 ? "Explore Next Scene →" : "🏆 Finish Campaign"}</button>}
         </div>
       )}
       {sceneData.discoveries?.length > 0 && <div className="pnl mm" style={{background:"rgba(90,138,197,.05)"}}>

@@ -12,6 +12,12 @@ test('offline narration responds to the actual action and outcome', () => {
   assert.doesNotMatch(response, /fight begins/);
 });
 
+test('an authored choice reads as the character taking that action', () => {
+  const response = offlineNarration({action:'Investigate the dead horses',scene,skill:'Investigation',success:false});
+  assert.match(response, /^You investigate the dead horses\./);
+  assert.match(response, /check fails/);
+});
+
 test('Claude prompt carries scene context and earlier actions', () => {
   const prompt = buildStoryPrompt({campaign:'Lost Mine',scene,hero:'Aria',party:'Aria the fighter',
     action:'I ask Gundren where the cave is',skill:'Persuasion',total:16,dc:12,success:true,

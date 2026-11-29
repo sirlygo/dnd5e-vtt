@@ -78,11 +78,11 @@ Then open `http://localhost:5173` in your browser.
 
 ## Playing a campaign
 
-Describe what your character does in the action box. The AI DM chooses a skill check, or you can select one, then rolls a d20 with your character's ability and proficiency bonuses. Choose **No roll** for conversation or simple roleplay. Successful checks can uncover scene clues; a failed check leaves you in the scene to try another approach. A successful check or won encounter lets you move on when ready. With a human DM, your action is sent to the DM for adjudication. Combat allows one attack action per turn.
+Without a Claude API key, choose from the authored actions in each scene. The offline DM rolls a d20 with your character's ability and proficiency bonuses; failed checks let you try another choice. A successful check or won encounter lets you move on when ready. With a Claude API key or human DM, you can instead describe your own action, choose a skill, or select **No roll** for simple roleplay. Combat allows one attack action per turn.
 
 Characters gain one level when their party completes a campaign, once per character for each campaign. The character sheet has no manual level-up control. The default one-scene Custom Campaign is an open sandbox and does not grant an AI DM completion reward.
 
-Without a Claude API key, the offline DM resolves actions with dice and short responses grounded in the current scene. For adaptive narration that remembers recent actions and discoveries, enter your own Claude API key in the in-game Settings panel.
+For adaptive narration that remembers recent actions and discoveries, enter your own Claude API key in the in-game Settings panel. The offline DM uses authored scene choices and short rule based responses.
 
 ## 🎙️ One-time recorded narration
 

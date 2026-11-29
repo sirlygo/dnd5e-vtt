@@ -22,7 +22,8 @@ Describe the immediate result in 2-4 sentences. Remember what has already happen
 export function offlineNarration({ action, scene, skill, success, shouldFight, noRoll, clue }) {
   const attempted = limit(action, 500).trim().replace(/^I am\b/i, 'You are').replace(/^I\b/i, 'You')
     .replace(/^We\b/i, 'The party').replace(/\bmy\b/gi, 'your').replace(/\bme\b/gi, 'you');
-  const sentence = attempted.endsWith('.') || attempted.endsWith('!') || attempted.endsWith('?') ? attempted : `${attempted}.`;
+  const performed = /^(?:You|The party)\b/i.test(attempted) ? attempted : `You ${attempted.charAt(0).toLowerCase()}${attempted.slice(1)}`;
+  const sentence = performed.endsWith('.') || performed.endsWith('!') || performed.endsWith('?') ? performed : `${performed}.`;
   const visibleDetail = scene?.narr?.split(/(?<=[.!?])\s+/).filter(Boolean).at(-1);
   if (shouldFight) {
     const enemies = scene?.encounter?.monsters?.slice(0, 2).join(' and ') || 'nearby foes';
