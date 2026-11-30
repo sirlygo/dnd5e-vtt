@@ -88,6 +88,8 @@ For adaptive narration that remembers recent actions and discoveries, enter your
 
 Each campaign scene has an illustrated story backdrop and a tactical map in the **Map** tab. Maps show the scene's rooms, paths, walls, landmarks, and character tokens. Click a token, then a reachable square to move it; positions are saved per scene. During combat, movement follows the active creature's speed.
 
+The DM's fog and added walls now save with each scene and sync to connected players. The room creator is the DM; guests join as players and can edit their own characters. The host can assign control of an existing character to a connected guest in the Characters panel. Combat resolves supported attack, save, automatic-hit, and healing spells using spell slots. For area spells, select every affected creature before resolving. Newly available spells can be learned from the character sheet after leveling. Spells that need additional effects display a reminder for the DM; spells without combat automation are handled manually.
+
 ## 🎙️ One-time recorded narration
 
 The game can play recorded ElevenLabs narration for its scripted campaign scenes. Audio is generated once into `public/narration/` and served as static MP3 files. Players can turn on automatic narration or press **Listen** on a scene. No ElevenLabs key is included in the website, and playback uses no credits. AI-generated and custom DM text stays on screen because it cannot be recorded in advance.
