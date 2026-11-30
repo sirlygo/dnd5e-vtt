@@ -1764,7 +1764,9 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
   const illustratedScenes = camp?.n === 'Lost Mine of Phandelver'
     ? ['triboar-trail', 'goblin-trail', 'cragmaw-hideout', 'phandalin',
        'redbrand-hideout', 'cragmaw-castle', 'wave-echo-cave', 'black-spider'] : [];
-  const sceneIllustration = illustratedScenes[sceneIdx];
+  const campaignSlug = camp?.n?.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const sceneIllustration = illustratedScenes[sceneIdx]
+    || (camp?.n !== 'Custom Campaign' && campaignSlug ? `${campaignSlug}-${sceneIdx}` : null);
   const mapIllustration = `${import.meta.env.BASE_URL}maps/${sceneIllustration || (['road','forest','cave','dungeon','castle','town'].includes(sceneMap?.t) ? sceneMap.t : 'dungeon')}.webp`;
 
   // Terrain colors by type
