@@ -30,3 +30,13 @@ test('player cannot replace or end combat state', () => {
   assert.equal(remoteCombatUpdateAllowed(current,{...current,combatants:[{...hero,actA:true},{...monster,curHp:3}]},owned),true);
   assert.equal(remoteCombatUpdateAllowed(current,{...current,combatants:[{...hero,actA:true},{...monster,curHp:3}]},new Set()),false);
 });
+
+test('Dash and Dodge require the action and expire on the next turn', () => {
+  const hero = {id:'hero',isMon:false,hp:10,mhp:10,actA:false,actB:false,actR:false,moved:0,speed:30};
+  const goblin = {id:'goblin',isMon:true,hp:7,curHp:7,actA:false,actB:false,actR:false,moved:0};
+  const current = {live:true,round:1,turn:0,combatants:[hero,goblin]};
+  const owned = new Set(['hero']);
+  assert.equal(remoteCombatUpdateAllowed(current,{...current,combatants:[{...hero,actA:true,dashing:true,moved:40},goblin]},owned),true);
+  assert.equal(remoteCombatUpdateAllowed(current,{...current,combatants:[{...hero,dashing:true,moved:40},goblin]},owned),false);
+  assert.equal(remoteCombatUpdateAllowed(current,{...current,combatants:[{...hero,actA:true,dodging:true},goblin]},owned),true);
+});

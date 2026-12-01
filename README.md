@@ -82,11 +82,17 @@ Without a Claude API key, choose from the authored actions in each scene. The of
 
 Characters gain one level when their party completes a campaign, once per character for each campaign. The character sheet has no manual level-up control. The default one-scene Custom Campaign is an open sandbox and does not grant an AI DM completion reward.
 
+At levels that grant an ability score increase, spend the new points from the character's Stats tab. New class features and spell choices can be recorded from the Features and Spells tabs. Characters begin with class gear and armor based AC; adding or removing armor in Inventory updates AC.
+
 You can upload a portrait while creating a character or from their Character panel. The image is cropped and compressed in your browser, then saved with the character; it also appears for other players in the same room.
 
 For adaptive narration that remembers recent actions and discoveries, enter your own Claude API key in the in-game Settings panel. The offline DM uses authored scene choices and short rule based responses.
 
 Each campaign scene has an illustrated story backdrop and a tactical map in the **Map** tab. Maps show the scene's rooms, paths, walls, landmarks, and character tokens. Click a token, then a reachable square to move it; positions are saved per scene. During combat, movement follows the active creature's speed.
+
+Use **Show Grid** on the map to see the exact walkable squares when an illustration does not line up with the tactical grid. Dash doubles movement for the turn, and Dodge gives attacks against that creature disadvantage until its next turn.
+
+Settings lets the host export a JSON backup, import one, and reopen up to three previous games. A save error appears in the game if the browser cannot store the current game. Guests automatically try to reconnect after a dropped connection while the host remains online.
 
 The DM's fog and added walls now save with each scene and sync to connected players. The room creator is the DM; guests join as players and can edit their own characters. The host can assign control of an existing character to a connected guest in the Characters panel. Combat resolves supported attack, save, automatic-hit, and healing spells using spell slots. For area spells, select every affected creature before resolving. Newly available spells can be learned from the character sheet after leveling. Spells that need additional effects display a reminder for the DM; spells without combat automation are handled manually.
 

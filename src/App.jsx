@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, createContext, useCo
 import narrationManifest from './narration-manifest.json';
 import { buildStoryPrompt, offlineNarration } from './storyEngine.js';
 import { buildMapGeometry, shortestMapPath } from './mapGeometry.js';
+import { validatedMapMove } from './mapMove.js';
 import { availableSpellSlot, combatSpellOption, spellDice, spellRayCount, spellSlotsFor, usedSpellSlots } from './combatSpells.js';
 import { remoteCombatUpdateAllowed, remoteSceneUpdateKind } from './remoteActions.js';
 
@@ -760,12 +761,36 @@ const r4d6 = () => { const r=rdN(4,6).sort((a,b)=>b-a); return {rolls:r,kept:r.s
 const aMod = s => Math.floor((s-10)/2);
 const ms = m => m>=0?`+${m}`:`${m}`;
 const pb = l => Math.ceil(l/4)+1;
+const STARTING_GEAR = {
+  Barbarian:['Greataxe'], Bard:['Leather Armor','Rapier'], Cleric:['Scale Mail','Shield','Mace'],
+  Druid:['Leather Armor','Shield','Quarterstaff'], Fighter:['Chain Mail','Shield','Longsword'],
+  Monk:['Quarterstaff'], Paladin:['Chain Mail','Shield','Longsword'],
+  Ranger:['Scale Mail','Longbow','Shortsword'], Rogue:['Leather Armor','Rapier'],
+  Sorcerer:['Dagger'], Warlock:['Leather Armor','Dagger'], Wizard:['Quarterstaff']
+};
+const characterAC = ch => {
+  const dex = aMod(ch.stats?.DEX || 10);
+  const equip = (ch.equip || []).map(it => typeof it === 'string' ? it : it.name);
+  const armor = equip.find(it => ['Chain Mail','Leather Armor','Studded Leather','Scale Mail','Half Plate','Plate'].includes(it));
+  let ac = ch.cls === 'Barbarian' ? 10+dex+aMod(ch.stats?.CON || 10)
+    : ch.cls === 'Monk' ? 10+dex+aMod(ch.stats?.WIS || 10) : 10+dex;
+  if (armor === 'Chain Mail') ac=16;
+  if (armor === 'Leather Armor') ac=11+dex;
+  if (armor === 'Studded Leather') ac=12+dex;
+  if (armor === 'Scale Mail') ac=14+Math.min(2,dex);
+  if (armor === 'Half Plate') ac=15+Math.min(2,dex);
+  if (armor === 'Plate') ac=18;
+  return ac + (equip.includes('Shield') && ch.cls !== 'Monk' ? 2 : 0);
+};
+const abilityIncreaseLevel = (cls,level) => [4,8,12,16,19].includes(level) ||
+  (cls === 'Fighter' && [6,14].includes(level)) || (cls === 'Rogue' && level === 10);
 const awardCampaignLevel = (ch, campaignName) => {
   if (ch.level >= 20 || ch.completedCampaigns?.includes(campaignName)) return ch;
   const level = (ch.level || 1) + 1;
   const hpGain = Math.max(1, Math.floor((CLASSES[ch.cls]?.hd || 8) / 2) + 1 + aMod(ch.stats?.CON || 10));
   return {...ch, level, mhp: ch.mhp + hpGain, hp: ch.mhp + hpGain, pb: pb(level),
     feats: [...new Set([...(ch.feats || []), ...(CLASSES[ch.cls]?.ft?.[level] || [])])],
+    abilityPoints:(ch.abilityPoints || 0) + (abilityIncreaseLevel(ch.cls,level) ? 2 : 0),
     completedCampaigns: [...(ch.completedCampaigns || []), campaignName]};
 };
 const uid = () => Math.random().toString(36).substr(2,9);
@@ -1077,11 +1102,11 @@ function CharCreate({onDone}) {
   const race=RACES[ch.race],cls=CLASSES[ch.cls],bg=BACKGROUNDS[ch.bg];
   const tStats=useMemo(()=>{const s={...ch.stats};if(race?.ab)Object.entries(race.ab).forEach(([k,v])=>{if(s[k]!=null)s[k]+=v;});return s;},[ch.stats,race]);
   const cHP=useCallback(()=>cls?Math.max(1,cls.hd+aMod(tStats.CON)):10,[cls,tStats]);
-  const cAC=useCallback(()=>{const d=aMod(tStats.DEX);if(ch.cls==="Barbarian")return 10+d+aMod(tStats.CON);if(ch.cls==="Monk")return 10+d+aMod(tStats.WIS);return 10+d;},[ch.cls,tStats]);
+  const cAC=useCallback(()=>characterAC({...ch,stats:tStats,equip:[...(STARTING_GEAR[ch.cls] || []),...(bg?.eq ? bg.eq.split(', ').filter(Boolean) : [])]}),[ch,tStats,bg]);
   const skills=[...new Set([...(bg?.sk||[]),...ch.skills])];
   const fin=useCallback(()=>{if(!ch.name.trim())return;const hp=cHP(),ac=cAC(),p=pb(1),init=aMod(tStats.DEX),pp=10+aMod(tStats.WIS)+(skills.includes("Perception")?p:0);
     const bgEquip = bg?.eq ? bg.eq.split(", ").filter(Boolean) : [];
-    onDone({...ch,name:ch.name.trim(),skills,stats:tStats,mhp:hp,hp,ac,init,pb:p,pp,st:cls?.st||[],feats:cls?.ft?.[1]||[],speed:race?.sp||30,dv:race?.dv||0,traits:race?.tr||[],equip:bgEquip,gold:parseInt(bg?.eq?.match(/(\d+)\s*gp/)?.[1])||0});
+    onDone({...ch,name:ch.name.trim(),skills,stats:tStats,mhp:hp,hp,ac,init,pb:p,pp,st:cls?.st||[],feats:cls?.ft?.[1]||[],speed:race?.sp||30,dv:race?.dv||0,traits:race?.tr||[],equip:[...(STARTING_GEAR[ch.cls] || []),...bgEquip],gold:parseInt(bg?.eq?.match(/(\d+)\s*gp/)?.[1])||0});
   },[ch,skills,tStats,cHP,cAC,cls,race,bg,onDone]);
   const steps=["Name & Race","Class","Background","Ability Scores","Skills & Spells","Review"];
 
@@ -1239,6 +1264,13 @@ function CharSheet({ch,onUp}) {
       <button key={t} className={`tab ${tab===t?"a":""}`} onClick={()=>setTab(t)}>{t[0].toUpperCase()+t.slice(1)}</button>)}</div>
 
     {tab==="stats"&&<div className="afu">
+      {(ch.abilityPoints || 0)>0 && <div className="pnl mb"><b>Ability score increase: {ch.abilityPoints} point{ch.abilityPoints===1?'':'s'} available</b>
+        <div className="fr gs mt">{ABILITIES.map(ab=><button key={ab} className="btn bs" disabled={ch.stats[ab]>=20} onClick={()=>{
+          const stats={...ch.stats,[ab]:ch.stats[ab]+1};
+          const conGain=ab==='CON' ? (aMod(stats.CON)-aMod(ch.stats.CON))*(ch.level || 1) : 0;
+          onUp({...ch,stats,abilityPoints:ch.abilityPoints-1,mhp:ch.mhp+conGain,hp:ch.hp+conGain,
+            init:aMod(stats.DEX),pp:10+aMod(stats.WIS)+(ch.skills?.includes('Perception')?p:0),ac:characterAC({...ch,stats})});
+        }}>+ {ab}</button>)}</div></div>}
       <div className="g6 mb">{ABILITIES.map(ab=><div key={ab} className="abx" onClick={()=>rollAb(ab)} title={`Roll ${ABILITY_FULL[ab]}`}>
         <div className="abl">{ab}</div><div className="abs">{ch.stats[ab]}</div><div className="abm">{ms(aMod(ch.stats[ab]))}</div>
       </div>)}</div>
@@ -1290,10 +1322,10 @@ function CharSheet({ch,onUp}) {
     {tab==="inventory"&&<div className="afu">
       <div className="fb mb"><h3>Equipment</h3><div className="fr gs">
         <span className="bdg bdg-g" style={{cursor:"pointer"}} onClick={()=>{const g=prompt("Set gold:",ch.gold||0);const gv=parseInt(g);if(!isNaN(gv)&&gv>=0)onUp({...ch,gold:gv});}}>💰 {ch.gold||0} gp</span>
-        <button className="btn bs" onClick={()=>{const i=prompt("Add item:");if(i)onUp({...ch,equip:[...(ch.equip||[]),i]});}}>+ Add</button>
+        <button className="btn bs" onClick={()=>{const i=prompt("Add item:");if(i){const equip=[...(ch.equip||[]),i];onUp({...ch,equip,ac:characterAC({...ch,equip})});}}}>+ Add</button>
       </div></div>
       {(ch.equip||[]).length>0?<div className="fc">{ch.equip.map((it,i)=><div key={i} className="fb" style={{padding:"3px 0",borderBottom:"1px solid rgba(201,168,76,.08)"}}>
-        <span className="ts">{typeof it === 'string' ? it : it.name || it}</span><button className="btn bs bg td2" onClick={()=>onUp({...ch,equip:ch.equip.filter((_,j)=>j!==i)})}>✕</button>
+        <span className="ts">{typeof it === 'string' ? it : it.name || it}</span><button className="btn bs bg td2" onClick={()=>{const equip=ch.equip.filter((_,j)=>j!==i);onUp({...ch,equip,ac:characterAC({...ch,equip})});}}>✕</button>
       </div>)}</div>:<div className="tc td2" style={{padding:36}}>Empty inventory.</div>}
     </div>}
 
@@ -1311,6 +1343,7 @@ function CharSheet({ch,onUp}) {
       <div className="dv"/>
       {ch.traits?.length>0&&<div><h3>Racial Traits</h3><div className="fr gs mt">{ch.traits.map(t=><span key={t} className="bdg bdg-g">{t}</span>)}</div></div>}
       {ch.feats?.length>0&&<div><h3>Class Features</h3><div className="fr gs mt">{ch.feats.map(f=><span key={f} className="bdg bdg-a">{f}</span>)}</div></div>}
+      <button className="btn bs" onClick={()=>{const feature=prompt('Add class feature or level choice:');if(feature?.trim())onUp({...ch,feats:[...new Set([...(ch.feats||[]),feature.trim()])]});}}>+ Record Feature</button>
       {ch.conds?.length>0&&<div><h3>Conditions</h3><div className="fr gs mt">{ch.conds.map(c=>{const cd=CONDITIONS.find(x=>x.n===c);
         return <span key={c} className="bdg bdg-r" style={{cursor:"pointer"}} title={cd?.d} onClick={()=>onUp({...ch,conds:ch.conds.filter(x=>x!==c)})}>{cd?.i} {c} ✕</span>;})}</div></div>}
       <div className="fr gs" style={{flexWrap:"wrap"}}>{CONDITIONS.map(cd=>
@@ -1353,10 +1386,14 @@ function Combat({chars, mons, syncAction, isDM, isHost, aiDM, combatState}) {
         c.equip.forEach(it => {
           const item = ITEMS.find(x => x.n === it || x.n === it?.name);
           if (item?.dm) {
-            const dmMatch = item.dm.match(/(\d+d\d+)([+-]\d+)?/);
             const isFinesse = item.p?.includes("Finesse");
-            const sMod = isFinesse ? Math.max(aMod(c.stats.STR), aMod(c.stats.DEX)) : aMod(c.stats.STR);
-            attacks.push({n: item.n, b: sMod + pb(c.level||1), dm: item.dm});
+            const isRanged = ['Longbow','Light Crossbow','Shortbow'].includes(item.n);
+            const sMod = isRanged ? aMod(c.stats.DEX) : isFinesse ? Math.max(aMod(c.stats.STR), aMod(c.stats.DEX)) : aMod(c.stats.STR);
+            const magic = item.n.startsWith('+1 ') ? 1 : 0;
+            const dice = item.dm.match(/^\d+d\d+/)?.[0] || '1d4';
+            const bonus = sMod + magic;
+            attacks.push({n: item.n, b: sMod + pb(c.level||1) + magic,
+              dm: `${dice}${bonus >= 0 ? '+' : ''}${bonus} ${item.dm.slice(dice.length).replace(/^\+1\s*/, '').trim()}`});
           }
         });
       }
@@ -1409,7 +1446,7 @@ function Combat({chars, mons, syncAction, isDM, isHost, aiDM, combatState}) {
     const n = (turn + 1) % combatants.length;
     const newRound = n === 0 ? round + 1 : round;
     if (n === 0) addMsg("system", `📜 Round ${newRound}!`);
-    const updated = combatants.map((c, idx) => idx === n ? {...c, actA: false, actB: false, actR: false, moved: 0} : c);
+    const updated = combatants.map((c, idx) => idx === n ? {...c, actA: false, actB: false, actR: false, moved: 0, dashing:false, dodging:false} : c);
     updateCombat({combatants: updated, turn: n, round: newRound});
     addMsg("system", `➡️ ${updated[n]?.name || updated[n]?.n}'s turn`);
   }, [turn, combatants, round, isDM, addMsg, updateCombat]);
@@ -1452,9 +1489,10 @@ function Combat({chars, mons, syncAction, isDM, isHost, aiDM, combatState}) {
       let amount = 0;
       if (spell.kind === 'attack') {
         for (let ray = 0; ray < spellRayCount(spell, slotLevel); ray++) {
-          const roll = rd(20), total = roll + spell.b;
+          const rolls = target.dodging ? [rd(20),rd(20)] : [rd(20)];
+          const roll = Math.min(...rolls), total = roll + spell.b;
           const hit = roll === 20 || (roll !== 1 && total >= (target.ac || 10));
-          addMsg('roll', `🎲 ${spell.n}${spellRayCount(spell, slotLevel) > 1 ? ` ray ${ray+1}` : ''} vs ${targetName}: ${roll} + ${spell.b} = ${total} vs AC ${target.ac || 10} — ${hit ? 'hit' : 'miss'}.`);
+          addMsg('roll', `🎲 ${spell.n}${spellRayCount(spell, slotLevel) > 1 ? ` ray ${ray+1}` : ''} vs ${targetName}: ${target.dodging ? `[${rolls.join(', ')}] disadvantage → ` : ''}${roll} + ${spell.b} = ${total} vs AC ${target.ac || 10} — ${hit ? 'hit' : 'miss'}.`);
           if (hit) amount += rollDice(roll === 20 ? dice.count * 2 : dice.count) + dice.flat;
         }
       } else if (spell.kind === 'save') {
@@ -1495,13 +1533,14 @@ function Combat({chars, mons, syncAction, isDM, isHost, aiDM, combatState}) {
     const aName = atk.name || atk.n;
     const dName = def.name || def.n;
     const defAC = def.ac || 10;
-    const roll = rd(20);
+    const rolls = def.dodging ? [rd(20),rd(20)] : [rd(20)];
+    const roll = Math.min(...rolls);
     const total = roll + (atkData.b || 0);
     const isNat20 = roll === 20;
     const isNat1 = roll === 1;
     const hits = isNat20 || (!isNat1 && total >= defAC);
 
-    let msg = `🗡️ ${aName} attacks ${dName} with ${atkData.n}: 🎲 ${roll}${atkData.b ? ` ${ms(atkData.b)}` : ""} = ${total} vs AC ${defAC}`;
+    let msg = `🗡️ ${aName} attacks ${dName} with ${atkData.n}: 🎲 ${def.dodging ? `[${rolls.join(', ')}] disadvantage → ` : ''}${roll}${atkData.b ? ` ${ms(atkData.b)}` : ""} = ${total} vs AC ${defAC}`;
     if (isNat20) msg += " — ✨ CRITICAL HIT!";
     else if (isNat1) msg += " — 💀 CRITICAL MISS!";
     else if (hits) msg += " — HIT!";
@@ -1743,7 +1782,8 @@ function Combat({chars, mons, syncAction, isDM, isHost, aiDM, combatState}) {
                   onClick={()=>updateCombatant(i,{actB:!c.actB})}>{c.actB?"✓":"○"} Bonus</span>
                 <span className={`bdg ${c.actR?"bdg-g":"bdg-r"}`} style={{cursor:"pointer"}}
                   onClick={()=>updateCombatant(i,{actR:!c.actR})}>{c.actR?"✓":"○"} Reaction</span>
-                <span className="bdg bdg-g tx">Move: {c.moved||0}/{c.speed||30}ft</span>
+                <span className="bdg bdg-g tx">Move: {c.moved||0}/{(c.speed||30)*(c.dashing?2:1)}ft</span>
+                {c.dodging && <span className="bdg bdg-a tx">Dodging</span>}
               </div>
 
               {/* Attacks and supported combat spells */}
@@ -1767,8 +1807,8 @@ function Combat({chars, mons, syncAction, isDM, isHost, aiDM, combatState}) {
                 <button className="btn bs" onClick={()=>rollSave(i,"INT")}>INT</button>
                 <button className="btn bs" onClick={()=>rollSave(i,"WIS")}>WIS</button>
                 <button className="btn bs" onClick={()=>rollSave(i,"CHA")}>CHA</button>
-                <button className="btn bs" disabled={!act || c.actA} onClick={()=>{updateCombatant(i,{actA:true});addMsg("system",`${cName} takes the Dodge action — attacks against have disadvantage.`);}}>🛡️ Dodge</button>
-                <button className="btn bs" disabled={!act || c.actA} onClick={()=>{addMsg("system",`${cName} dashes — movement doubled this turn.`);updateCombatant(i,{actA:true});}}>🏃 Dash</button>
+                <button className="btn bs" disabled={!act || c.actA} onClick={()=>{updateCombatant(i,{actA:true,dodging:true});addMsg("system",`${cName} takes the Dodge action — attacks against have disadvantage.`);}}>🛡️ Dodge</button>
+                <button className="btn bs" disabled={!act || c.actA} onClick={()=>{addMsg("system",`${cName} dashes — movement doubled this turn.`);updateCombatant(i,{actA:true,dashing:true});}}>🏃 Dash</button>
               </div>
             </div>}
           </div>
@@ -1815,6 +1855,7 @@ function Combat({chars, mons, syncAction, isDM, isHost, aiDM, combatState}) {
 function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}) {
   const {addMsg} = useContext(AppCtx);
   const [fogM, setFogM] = useState(false);
+  const [showArt,setShowArt] = useState(true);
   const [sel, setSel] = useState(null);
   const [wallM, setWallM] = useState(false);
 
@@ -1907,14 +1948,12 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
         if (combatState?.live) {
           const active = combatState.combatants?.[combatState.turn];
           if (active?.id !== tok.id || (tok.isMon && !isDM)) { addMsg('system','🗺️ Only the active combatant can move.'); setSel(null); return; }
-          const speed = Number.parseInt(active.sp, 10) || RACES[active.race]?.sp || 30;
+          const speed = (Number.parseInt(active.sp, 10) || active.speed || RACES[active.race]?.sp || 30) * (active.dashing ? 2 : 1);
           if ((active.moved || 0) + dist > speed) { addMsg('system',`🗺️ ${tok.name} has only ${Math.max(0,speed-(active.moved||0))}ft of movement left.`); setSel(null); return; }
-          syncAction({type:'COMBAT_UPDATE',payload:{...combatState,combatants:combatState.combatants.map(cb=>cb.id===tok.id?{...cb,moved:(cb.moved||0)+dist}:cb)}});
         }
         const moved = toks.map(t => t.id === sel ? {...t, col: c, row: r} : t);
         setToks(moved);
-        syncAction({type:'SCENE_UPDATE',payload:{...sceneData,mapTokens:{...sceneData.mapTokens,
-          [sceneKey]:{...sceneData.mapTokens?.[sceneKey],[tok.id]:{col:c,row:r}}}}});
+        syncAction({type:'MAP_MOVE',payload:{id:tok.id,col:c,row:r}});
         addMsg("system", `🗺️ ${tok.name} moves ${dist}ft`);
       }
       setSel(null);
@@ -1949,6 +1988,7 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
   return <div className="pnl">
     <style>{mapCSS}</style>
     <div className="ph"><h3>🗺️ {sceneMap?.nm || "Battle Map"}</h3><div className="fr gs">
+      <button className="btn bs" onClick={()=>setShowArt(v=>!v)} title="Switch between painted art and the exact walkable grid">{showArt?'▦ Show Grid':'🎨 Show Art'}</button>
       {isDM && <><button className={`btn bs ${fogM?"bp":""}`} onClick={()=>{setFogM(!fogM);setWallM(false);}}>🌫️ Fog{fogM?" ON":""}</button>
       <button className={`btn bs ${wallM?"bp":""}`} onClick={()=>{setWallM(!wallM);setFogM(false);}}>🧱 Walls{wallM?" ON":""}</button></>}
       {sel && <span className="bdg bdg-g">🎯 Click to move</span>}
@@ -1959,7 +1999,7 @@ function BattleMap({chars, mons, combatState, syncAction, camp, sceneData, isDM}
     {sceneMap?.nm && <div className="ts td2 mb" style={{fontStyle:"italic"}}>{scene?.t} — {sceneMap.nm}</div>}
 
     <div style={{overflow:"auto",maxHeight:560,border:"1px solid var(--bdr)",borderRadius:5}}>
-      <div className="painted-map" style={{display:"grid",gridTemplateColumns:`repeat(${cols},32px)`,gridTemplateRows:`repeat(${rows},32px)`,gap:0,backgroundColor:ts.void,backgroundImage:`url("${mapIllustration}")`,backgroundSize:'100% 100%',width:'max-content'}}>
+      <div className={showArt?'painted-map':'grid-map'} style={{display:"grid",gridTemplateColumns:`repeat(${cols},32px)`,gridTemplateRows:`repeat(${rows},32px)`,gap:0,backgroundColor:ts.void,backgroundImage:showArt?`url("${mapIllustration}")`:undefined,backgroundSize:'100% 100%',width:'max-content'}}>
         {Array.from({length: rows * cols}).map((_, idx) => {
           const c = idx % cols, r = Math.floor(idx / cols);
           const key = `${c}-${r}`;
@@ -2479,6 +2519,8 @@ function useMultiplayer(sess) {
     if (!sess) return;
     // Dynamic import peerjs
     let destroyed = false;
+    let retryTimer;
+    let retryCount = 0;
     import('peerjs').then(({ default: Peer }) => {
       if (destroyed) return;
       const peerId = sess.host
@@ -2496,6 +2538,33 @@ function useMultiplayer(sess) {
       });
       peerRef.current = peer;
 
+      const connectHost = () => {
+        if (destroyed || sess.host || peer.disconnected || hostConnRef.current?.open) return;
+        const conn = peer.connect(`dnd5e-${sess.rc}`, { reliable: true });
+        hostConnRef.current = conn;
+        conn.on('open', () => {
+          retryCount = 0;
+          setError(null);
+          setConnected(true);
+          conn.send({ type: 'JOIN', payload: { name: sess.name, role: 'player', token:sess.playerToken } });
+        });
+        conn.on('data', (data) => {
+          if (data.type === 'STATE' && onStateRef.current) onStateRef.current(data.payload);
+          if (data.type === 'PLAYERS') setPlayers(data.payload);
+        });
+        const retry = () => {
+          if (destroyed || hostConnRef.current !== conn) return;
+          setConnected(false);
+          setError('Disconnected from host. Reconnecting…');
+          clearTimeout(retryTimer);
+          retryTimer = setTimeout(connectHost, Math.min(15000,1000 * 2 ** Math.min(retryCount++,4)));
+        };
+        conn.on('close', retry);
+        conn.on('error', retry);
+      };
+      peer.on('disconnected', () => {
+        if (!destroyed) { setConnected(false); setError('Connection lost. Reconnecting…'); peer.reconnect(); }
+      });
       peer.on('open', (id) => {
         console.log('[Peer] Open:', id);
         if (sess.host) {
@@ -2504,27 +2573,7 @@ function useMultiplayer(sess) {
           setPlayers([{ name: sess.name, role: sess.role }]);
         } else {
           // Player connects to host
-          const conn = peer.connect(`dnd5e-${sess.rc}`, { reliable: true });
-          hostConnRef.current = conn;
-
-          conn.on('open', () => {
-            console.log('[Peer] Connected to host');
-            setConnected(true);
-            // Send join message
-            conn.send({ type: 'JOIN', payload: { name: sess.name, role: 'player', token:sess.playerToken } });
-          });
-
-          conn.on('data', (data) => {
-            if (data.type === 'STATE' && onStateRef.current) {
-              onStateRef.current(data.payload);
-            }
-            if (data.type === 'PLAYERS') {
-              setPlayers(data.payload);
-            }
-          });
-
-          conn.on('close', () => { setConnected(false); setError('Disconnected from host'); });
-          conn.on('error', (err) => setError(`Connection error: ${err.message}`));
+          connectHost();
         }
       });
 
@@ -2569,7 +2618,8 @@ function useMultiplayer(sess) {
       peer.on('error', (err) => {
         console.error('[Peer] Error:', err);
         if (err.type === 'peer-unavailable') {
-          setError('Room not found. Check the code or ask the host to create the room first.');
+          setError('Host unavailable. Reconnecting…');
+          if (!sess.host) { clearTimeout(retryTimer); retryTimer = setTimeout(connectHost, Math.min(15000,1000 * 2 ** Math.min(retryCount++,4))); }
         } else if (err.type === 'unavailable-id') {
           setError('Room code already in use. Try a different code.');
         } else {
@@ -2580,6 +2630,7 @@ function useMultiplayer(sess) {
 
     return () => {
       destroyed = true;
+      clearTimeout(retryTimer);
       connsRef.current.forEach(c => c.close());
       connsRef.current = [];
       if (hostConnRef.current) hostConnRef.current.close();
@@ -2826,9 +2877,12 @@ function useAIDM({aiDM,camp,sceneData,combatState,chars,mons,syncAction,addMsg,s
 // ═══════════════════════════════════════════════════════════
 // ── Save/Load Helpers ──
 const SAVE_KEY = 'dnd5e-vtt-save';
+const SAVE_ARCHIVE_KEY = 'dnd5e-vtt-archives';
 const loadSave = () => { try { const d=localStorage.getItem(SAVE_KEY); return d?JSON.parse(d):null; } catch(e){ return null; } };
-const writeSave = (data) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch(e){ console.warn('Save failed',e); } };
-const clearSave = () => { try { localStorage.removeItem(SAVE_KEY); } catch(e){} };
+const loadArchives = () => { try { return JSON.parse(localStorage.getItem(SAVE_ARCHIVE_KEY) || '[]'); } catch { return []; } };
+const writeSave = (data) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); return true; } catch(e){ console.warn('Save failed',e); return false; } };
+const archiveSave = (data) => { try { const archives = [data,...loadArchives()].slice(0,3); localStorage.setItem(SAVE_ARCHIVE_KEY,JSON.stringify(archives)); return archives; } catch(e) { console.warn('Archive failed',e); return null; } };
+const clearSave = () => { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_ARCHIVE_KEY); } catch(e){} };
 const API_KEY_STORE = 'dnd5e-vtt-apikey';
 const loadApiKey = () => { try { return localStorage.getItem(API_KEY_STORE)||""; } catch(e){ return ""; } };
 const saveApiKey = (k) => { try { localStorage.setItem(API_KEY_STORE, k); } catch(e){} };
@@ -2842,6 +2896,9 @@ const playerToken = () => {
 
 export default function App() {
   const [savedGame,setSavedGame] = useState(() => loadSave());
+  const [archives,setArchives] = useState(loadArchives);
+  const [saveError,setSaveError] = useState('');
+  const importRef = useRef(null);
   const [saveReady,setSaveReady] = useState(() => !loadSave()?.camp);
   const [sess,setSess]=useState(null);const [page,setPage]=useState("campaign");
   const [chars,setChars]=useState([]);const [aCh,setACh]=useState(0);
@@ -2854,12 +2911,43 @@ export default function App() {
   const [showSettings,setShowSettings]=useState(false);
   const stateVerRef = useRef(0); // version counter to detect changes
   const characterOwnersRef = useRef(new Map(Object.entries(savedGame?.characterOwners || {})));
+  const restoreGame = (data) => {
+    if (!data?.camp || !Array.isArray(data.chars) || !data.sceneData) throw new Error('This is not a VTT game save.');
+    setSaveReady(false);
+    setChars(data.chars); setMons(data.mons || []); setCamp(data.camp);
+    setMsgs((data.msgs || []).slice(-100)); setSceneData(data.sceneData);
+    setCombatState(data.combatState || {combatants:[],turn:0,round:1,live:false});
+    characterOwnersRef.current = new Map(Object.entries(data.characterOwners || {}));
+    setSavedGame(null); setSaveError(''); setSaveReady(true);
+  };
+  const currentSave = () => ({chars,mons,camp,msgs:msgs.slice(-100),sceneData,combatState,
+    characterOwners:Object.fromEntries(characterOwnersRef.current),savedAt:Date.now()});
+  const exportSave = () => {
+    const data = camp ? currentSave() : savedGame;
+    if (!data?.camp) { setSaveError('There is no game to export.'); return; }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+    const link = document.createElement('a');
+    link.href = url; link.download = `dnd5e-vtt-${new Date().toISOString().slice(0,10)}.json`;
+    link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  const importSave = async (file) => {
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data?.camp || !Array.isArray(data.chars) || !data.sceneData) throw new Error('This is not a VTT game save.');
+      const prior = camp ? currentSave() : savedGame;
+      if (prior?.camp) { const next = archiveSave(prior); if (next) setArchives(next); }
+      restoreGame(data);
+      if (!writeSave(data)) setSaveError('Imported game is open, but could not be saved in this browser.');
+    } catch (e) { setSaveError(`Import failed: ${e.message}`); }
+  };
 
   // ── Auto-save game state to localStorage ──
   useEffect(() => {
     if (!sess || !saveReady) return;
     const saveTimer = setTimeout(() => {
-      writeSave({ chars, mons, camp, msgs: msgs.slice(-100), sceneData, combatState, characterOwners:Object.fromEntries(characterOwnersRef.current), savedAt: Date.now() });
+      const ok = writeSave({ chars, mons, camp, msgs: msgs.slice(-100), sceneData, combatState, characterOwners:Object.fromEntries(characterOwnersRef.current), savedAt: Date.now() });
+      setSaveError(ok ? '' : 'Game could not be saved in this browser. Export a backup from Settings.');
     }, 500);
     return () => clearTimeout(saveTimer);
   }, [sess, saveReady, chars, mons, camp, msgs, sceneData, combatState]);
@@ -2907,19 +2995,15 @@ export default function App() {
         case 'SCENE_UPDATE': {
           const sceneKey = `${camp?.n || 'sandbox'}|${sceneData.sceneIdx || 0}`;
           const kind = remoteSceneUpdateKind(sceneData,action.payload,ownedIds,sceneKey,source.name);
-          if (!kind) break;
-          if (kind === 'move') {
-            const before = sceneData.mapTokens?.[sceneKey] || {};
-            const after = action.payload.mapTokens?.[sceneKey] || {};
-            const id = Object.keys(after).find(key => JSON.stringify(after[key]) !== JSON.stringify(before[key]));
-            const index = chars.findIndex(c => c.id === id);
-            const map = camp?.scenes?.[sceneData.sceneIdx]?.map;
-            const origin = before[id] || {col:(map?.pc?.x || 2) + index,row:map?.pc?.y || 2};
-            const geometry = buildMapGeometry(map);
-            const steps = shortestMapPath({x:origin.col,y:origin.row},{x:after[id].col,y:after[id].row},geometry,new Set(sceneData.mapWalls?.[sceneKey] || []));
-            if (index < 0 || steps === null || (combatState.live && combatState.combatants[combatState.turn]?.id !== id)) break;
-          }
+          if (kind !== 'action') break;
           setSceneData(action.payload);
+          break;
+        }
+        case 'MAP_MOVE': {
+          const result = validatedMapMove(sceneData,combatState,camp,chars,action.payload,ownedIds);
+          if (!result) break;
+          setSceneData(result.sceneData);
+          if (combatState.live) setCombatState(result.combatState);
           break;
         }
         case 'COMBAT_UPDATE':
@@ -2985,6 +3069,13 @@ export default function App() {
         case 'SCENE_UPDATE':
           setSceneData(action.payload);
           break;
+        case 'MAP_MOVE': {
+          const result = validatedMapMove(sceneData,combatState,camp,chars,action.payload);
+          if (!result) break;
+          setSceneData(result.sceneData);
+          if (combatState.live) setCombatState(result.combatState);
+          break;
+        }
         case 'COMBAT_UPDATE':
           setCombatState(action.payload);
           break;
@@ -2993,7 +3084,7 @@ export default function App() {
       // Player sends to host
       mp.sendAction(action);
     }
-  }, [sess, mp]);
+  }, [sess, mp, sceneData, combatState, camp, chars]);
 
   const addMsg=useCallback((t,tx,extra={})=>{
     const msg = {t,tx,s:sess?.name,...extra,ts:Date.now()};
@@ -3060,13 +3151,17 @@ export default function App() {
           {apiKey && <span className="bdg bdg-g tx">✓ Set</span>}</>}
         </div>
         <div className="fr gs">
-          <button className="btn bs" onClick={()=>{writeSave({chars,mons,camp,msgs:msgs.slice(-100),sceneData,combatState,characterOwners:Object.fromEntries(characterOwnersRef.current),savedAt:Date.now()});setSaveReady(true);addMsg("system","💾 Game saved!");}}>💾 Save</button>
-          <button className="btn bs bd" onClick={()=>{if(confirm("Clear ALL saved data? This cannot be undone.")){setSaveReady(false);setSavedGame(null);clearSave();characterOwnersRef.current.clear();setChars([]);setMons([]);setCamp(null);setSceneData({sceneIdx:0,journal:[],choiceMade:false,waitingForDM:false,playerActions:[]});setCombatState({combatants:[],turn:0,round:1,live:false});setMsgs([]);}}}> 🗑️ Clear Save</button>
+          <button className="btn bs" disabled={!camp} onClick={()=>{const ok=writeSave(currentSave());setSaveError(ok?'':'Game could not be saved in this browser. Export a backup.');if(ok){setSaveReady(true);addMsg("system","💾 Game saved!");}}}>💾 Save</button>
+          <button className="btn bs" onClick={exportSave}>⬇ Export</button>
+          {sess.host && <><input ref={importRef} type="file" accept="application/json,.json" style={{display:'none'}} onChange={e=>{importSave(e.target.files?.[0]);e.target.value='';}}/><button className="btn bs" onClick={()=>importRef.current?.click()}>⬆ Import</button></>}
+          <button className="btn bs bd" onClick={()=>{if(confirm("Clear ALL saved data? This cannot be undone.")){setSaveReady(false);setSavedGame(null);setArchives([]);clearSave();characterOwnersRef.current.clear();setChars([]);setMons([]);setCamp(null);setSceneData({sceneIdx:0,journal:[],choiceMade:false,waitingForDM:false,playerActions:[]});setCombatState({combatants:[],turn:0,round:1,live:false});setMsgs([]);}}}> 🗑️ Clear Save</button>
           {savedGame && <span className="tx td2">Last save: {new Date(savedGame?.savedAt||0).toLocaleString()}</span>}
         </div>
+        {archives.length>0 && sess.host && <div className="fr gs ts">Previous games: {archives.map((save,i)=><button key={i} className="btn bs" onClick={()=>{if(camp){const next=archiveSave(currentSave());if(next)setArchives(next);}restoreGame(save);}}>{save.camp?.n || 'Game'} · {new Date(save.savedAt||0).toLocaleDateString()}</button>)}</div>}
         <button className="btn bs bg" onClick={()=>setShowSettings(false)}>Close ✕</button>
       </div>
     </div>}
+    {saveError && <div role="alert" style={{padding:'8px 16px',color:'var(--redb)',textAlign:'center'}}>{saveError}</div>}
 
     {/* Connection error banner */}
     {mp.error && <div style={{background:'rgba(139,26,26,.2)',borderBottom:'1px solid rgba(139,26,26,.3)',padding:'8px 16px',textAlign:'center',fontSize:'.85rem',color:'var(--redb)'}}>
@@ -3077,11 +3172,7 @@ export default function App() {
     {!camp && savedGame?.camp && <div style={{background:"rgba(201,168,76,.08)",borderBottom:"1px solid rgba(201,168,76,.2)",padding:"10px 16px",textAlign:"center"}}>
       <span className="ts">💾 Saved game found: <b className="tg">{savedGame?.camp?.n}</b> — Scene {(savedGame?.sceneData?.sceneIdx||0)+1} with {savedGame?.chars?.length||0} characters</span>
       <button className="btn bs bp" style={{marginLeft:12}} onClick={()=>{
-        if(savedGame?.chars)setChars(savedGame.chars);if(savedGame?.mons)setMons(savedGame.mons);
-        if(savedGame?.camp)setCamp(savedGame.camp);if(savedGame?.sceneData)setSceneData(savedGame.sceneData);
-        if(savedGame?.combatState)setCombatState(savedGame.combatState);if(savedGame?.msgs)setMsgs(savedGame.msgs.slice(-50));
-        characterOwnersRef.current=new Map(Object.entries(savedGame?.characterOwners || {}));
-        setSavedGame(null);setSaveReady(true);
+        restoreGame(savedGame);
         addMsg("system","💾 Game resumed from save!");
       }}>Resume Game</button>
       <button className="btn bs" style={{marginLeft:8}} onClick={()=>{clearSave();setSavedGame(null);setSaveReady(true);}}>Dismiss</button>
@@ -3091,6 +3182,7 @@ export default function App() {
       <div className="lay" style={{display:"grid",gridTemplateColumns:"1fr 320px",gap:16}}>
         <div>
           {page==="campaign"&&!camp&&sess.host&&<CampSel onSel={c=>{
+            if (savedGame?.camp) { const next=archiveSave(savedGame); if(next)setArchives(next); else {setSaveError('Previous game could not be archived. Export it before starting another.');return;} }
             setSavedGame(null);setSaveReady(true);
             syncAction({type:'SET_CAMPAIGN', payload: c});
             syncAction({type:'SCENE_UPDATE', payload: {sceneIdx:0,journal:[],choiceMade:false,waitingForDM:false,playerActions:[]}});

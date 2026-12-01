@@ -42,8 +42,10 @@ export function remoteCombatUpdateAllowed(current, next, ownedIds) {
     return next.combatants.every((c,i) => {
       const old = current.combatants[i];
       if (i !== nextTurn) return same(c,old);
-      return same({...c,actA:old.actA,actB:old.actB,actR:old.actR,moved:old.moved},old) &&
-        c.actA === false && c.actB === false && c.actR === false && c.moved === 0;
+      return same({...c,actA:old.actA,actB:old.actB,actR:old.actR,moved:old.moved,
+        dashing:old.dashing,dodging:old.dodging},old) &&
+        c.actA === false && c.actB === false && c.actR === false && c.moved === 0 &&
+        !c.dashing && !c.dodging;
     });
   }
   if (next.turn !== current.turn || next.round !== current.round) return false;
@@ -53,16 +55,20 @@ export function remoteCombatUpdateAllowed(current, next, ownedIds) {
   const valid = next.combatants.every((c,i) => {
     const old = current.combatants[i];
     if (i === current.turn) {
-      const speed = Number.parseInt(old.sp,10) || old.speed || 30;
+      const speed = (Number.parseInt(old.sp,10) || old.speed || 30) * (c.dashing ? 2 : 1);
       const slots = spellSlotsFor(old.cls,old.level);
       const slotChanges = Object.keys(slots).map(Number).map(level => usedSpellSlots(c,level)-usedSpellSlots(old,level));
       if (!Number.isFinite(c.moved) || c.moved < (old.moved || 0) || c.moved > speed ||
           (old.actA && !c.actA) || (old.actB && !c.actB) || (old.actR && !c.actR) ||
-          c.hp < 0 || c.hp > c.mhp || slotChanges.some(delta => delta < 0 || delta > 1) ||
+          c.hp < 0 || c.hp > c.mhp ||
+          (c.dashing !== old.dashing && (!c.dashing || old.actA || !c.actA)) ||
+          (c.dodging !== old.dodging && (!c.dodging || old.actA || !c.actA)) ||
+          (c.dashing && c.dodging) || slotChanges.some(delta => delta < 0 || delta > 1) ||
           slotChanges.reduce((a,b)=>a+b,0) > 1 ||
           Object.keys(slots).some(level => usedSpellSlots(c,level) > slots[level])) return false;
       if (c.hp !== old.hp || slotChanges.some(delta => delta > 0)) hpChanged = true;
       return same({...c,actA:old.actA,actB:old.actB,actR:old.actR,moved:old.moved,
+        dashing:old.dashing,dodging:old.dodging,
         hp:old.hp,usedSlots:old.usedSlots,usedSlotsByLevel:old.usedSlotsByLevel},old);
     }
     if (same(c,old)) return true;
