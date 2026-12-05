@@ -591,7 +591,7 @@ function SessionPlay({camp, isDM, aiDM, chars, mons, setMons, syncAction, sceneD
       </div>}
       {!sceneData.completed && !choiceMade && !waitingForDM && !combatState?.live && (isDM || chars.length > 0) && (
         <div className="mm fc" style={{gap:8}}>
-          {aiDM && !apiKey ? <>
+          {(aiDM ? !apiKey : !isDM && sceneData.dmMode === 'offline') ? <>
             <label>What do you do?</label>
             {camp.n === 'Custom Campaign' ? <div className="tx td2">Custom Campaign needs a human DM or a Claude API key to create its story.</div>
               : <div className="choice-grid">
@@ -3098,6 +3098,14 @@ export default function App() {
 
   // AI DM hook must be called before any conditional returns (Rules of Hooks)
   useAIDM({aiDM: aiDM && !!camp, camp, sceneData, combatState, chars, mons, syncAction, addMsg, setPage, apiKey});
+
+  // Host running the DM tells joined players which DM is in charge, so they get
+  // the same authored choice buttons the host sees when the offline DM is running.
+  const dmMode = aiDM && camp ? (apiKey ? 'ai' : 'offline') : null;
+  useEffect(() => {
+    if (!dmMode || sceneData.dmMode === dmMode) return;
+    setSceneData(p => ({...p, dmMode}));
+  }, [dmMode, sceneData.dmMode]);
 
   // Keyboard shortcuts (must be before conditional return)
   useEffect(() => {
